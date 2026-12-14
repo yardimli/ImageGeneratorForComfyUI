@@ -70,6 +70,11 @@ html.dark:has(#vs),html:has(.dark #vs),.dark #vs{--v-scroll:#767d9c;--v-scroll-h
 #vs #generate{width:100%;padding:10px}
 #vs .vtools{justify-content:flex-start;gap:3px;flex-wrap:wrap}
 #vs .vtools button{border:none;padding:6px 9px}
+#vs .vtransform{display:flex;gap:2px;margin-left:5px;background:var(--soft);padding:3px;border-radius:9px}
+#vs .vtransform button{padding:5px 7px;background:transparent}
+#vs .vtransform button.selected{color:var(--v-scroll-hover)}
+#vs .vtransform svg{display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+#vs #sheet.resizing path{cursor:pointer}
 #vs #formats{gap:2px;background:var(--soft);border-radius:9px;padding:3px}
 #vs #formats button{background:transparent;font-size:12px}
 #vs #dims{margin-left:auto;margin-right:10px}
@@ -97,6 +102,11 @@ html.dark:has(#vs),html:has(.dark #vs),.dark #vs{--v-scroll:#767d9c;--v-scroll-h
 #vs #props input{height:32px;padding:4px}
 #vs #props textarea{font-family:monospace;font-size:12px;height:60px}
 #vs #props .vrow button{font-size:12px;padding:5px 8px}
+#vs #props .layer-order{gap:4px;margin:7px 0}
+#vs #props .layer-order button{flex:1;padding:5px 2px}
+#vs #layers button[draggable=true]{cursor:grab}
+#vs #layers [data-drop=above]{box-shadow:0 -2px var(--accent)}
+#vs #layers [data-drop=below]{box-shadow:0 2px var(--accent)}
 #vs dialog{background:var(--paper);color:var(--text);border-radius:15px;margin:auto;width:min(90vw,390px);padding:24px}
 #vs #reviewDialog{width:min(94vw,1050px);height:min(90dvh,900px);padding:20px;border:1px solid var(--line)}
 #vs #reviewDialog[open]{display:flex;flex-direction:column;gap:12px}

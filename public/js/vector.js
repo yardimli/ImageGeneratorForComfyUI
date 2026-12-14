@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id), url=$('vs').dataset.url;
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
 const btn=(text,fn)=>{const n=el('button',text);n.type='button';n.onclick=fn;return n};
 const svg=(tag,attrs)=>{const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);return n};
-let pid='',vid=null,scene=null,chosen=-1,dirty=false,busy=false,sending=false,mode='edit',zoom=1,files=[],undo=[],redo=[],timer,poll,requestId=0,drag=null,latest=null;
+let pid='',vid=null,scene=null,chosen=-1,dirty=false,busy=false,sending=false,mode='edit',zoom=1,files=[],undo=[],redo=[],timer,poll,requestId=0,latest=null;
 function notify(msg){clearTimeout(timer);$('notice').textContent=msg;$('notice').hidden=false;timer=setTimeout(()=>$('notice').hidden=true,6500)}
 async function api(path,body){
  const headers={Accept:'application/json','X-CSRF-TOKEN':document.querySelector('meta[name=csrf-token]').content};
@@ -23,7 +23,13 @@ function buttons(){
  for(const button of $('history').querySelectorAll('.repair-script'))button.disabled=cannotGenerate;
  $('generate').textContent=busy?'Working…':dirty?'Save edits before prompting':'Generate vector ↗';
  $('nodes').disabled=locked||mode!=='edit'||chosen<0||!!scene?.layers[chosen]?.hidden;
- $('nodes').classList.toggle('selected',nodes&&chosen>=0&&mode==='edit');
+ for(const id of ['moveTool','resizeTool','nodes']){
+  const button=$(id);
+  if(id!=='nodes')button.disabled=locked||mode!=='edit';
+  const active=mode==='edit'&&id===tool;
+  button.classList.toggle('selected',active);
+  button.setAttribute('aria-pressed',String(active));
+ }
  $('save').disabled=locked||!dirty||!scene?.layers.length;
  $('undo').disabled=!undo.length||locked;$('redo').disabled=!redo.length||locked;
  $('add').disabled=locked;$('projects').disabled=sending;$('create').disabled=sending;
@@ -34,9 +40,9 @@ function buttons(){
  }
  $('caption').textContent=dirty?'Unsaved changes':vid?'Version '+vid+(mode==='proof'?' · EPS path preview':''):scene?'Blank canvas':'Vector canvas';
 }
-let hasLocal=false, nodes=false;
+let hasLocal=false,tool='moveTool';
 function reset(){
- expanded.clear();selectedGroup=null;
+ expanded.clear();selectedGroup=null;tool='moveTool';
  scene=null;chosen=-1;vid=null;dirty=false;mode='edit';zoom=1;undo=[];redo=[];
 }
 function checkpoint(){
@@ -57,12 +63,116 @@ function resize(){
  $('sheet').style.width=scene.width*ratio*zoom+'px';$('sheet').style.height=scene.height*ratio*zoom+'px';
  $('zoom').textContent=zoom===1?'Fit':Math.round(zoom*100)+'%';
 }
-new ResizeObserver(resize).observe($('stage'));
-$('plus').onclick=()=>{zoom=Math.min(6,zoom*1.25);resize()};
-$('minus').onclick=()=>{zoom=Math.max(.25,zoom/1.25);resize()};
-$('zoom').onclick=()=>{zoom=1;resize()};
+function updateZoom(){
+ if(tool==='resizeTool'&&mode==='edit'&&scene)canvas();else resize();
+}
+new ResizeObserver(updateZoom).observe($('stage'));
+$('plus').onclick=()=>{zoom=Math.min(6,zoom*1.25);updateZoom()};
+$('minus').onclick=()=>{zoom=Math.max(.25,zoom/1.25);updateZoom()};
+$('zoom').onclick=()=>{zoom=1;updateZoom()};
 for(const b of $('formats').children)b.onclick=()=>{mode=b.dataset.mode;draw()};
 function transform(o){return 'translate('+o.x+' '+o.y+') scale('+o.scale+')'}
+// Preview one translation during the gesture. Commit it once in scene coordinates
+// so hidden children, nested groups and fractional offsets stay aligned.
+function bindMove(root,handle,target,members,index){
+ const single=index!==undefined;
+ handle.onpointerdown=e=>{
+  if(busy||sending||e.button!==0||!e.isPrimary)return;
+  if(single)selectShape(index);
+  handle.setPointerCapture(e.pointerId);
+  const factor=scene.width/root.getBoundingClientRect().width;
+  const initial=target.getAttribute('transform')||'';
+  let moved=false,dx=0,dy=0;
+  function move(t){
+   if(t.pointerId!==e.pointerId)return;
+   const x=t.clientX-e.clientX,y=t.clientY-e.clientY;
+   if(!moved&&Math.hypot(x,y)<3)return;
+   moved=true;
+   dx=Math.round(x*factor);dy=Math.round(y*factor);
+   if(single)root.querySelector('rect')?.remove();
+   target.setAttribute('transform','translate('+dx+' '+dy+') '+initial);
+   if(!single)handle.setAttribute('transform','translate('+dx+' '+dy+')');
+  }
+  function finish(t){
+   if(t.pointerId!==e.pointerId)return;
+   handle.onpointermove=handle.onpointerup=handle.onlostpointercapture=null;
+   if(t.type==='pointerup'){
+    move(t);
+    if(dx||dy){
+     checkpoint();
+     for(const layer of members){layer.x+=dx;layer.y+=dy}
+    }else if(!single&&!moved){
+     const hit=document.elementsFromPoint(t.clientX,t.clientY).find(n=>target.contains(n)&&n.localName==='path');
+     if(hit)selectShape(Number(hit.dataset.layer));
+    }
+   }
+   draw();
+  }
+  handle.onpointermove=move;
+  handle.onpointerup=handle.onlostpointercapture=finish;
+ };
+}
+function resizeHandles(root,group,members){
+ const box=group.getBBox(),unit=scene.width/root.getBoundingClientRect().width;
+ const size=10*unit;
+ const outline=svg('rect',{fill:'none',stroke:'#7957fb','stroke-width':1.5,'vector-effect':'non-scaling-stroke','pointer-events':'none'});
+ root.append(outline);
+ const corners=[];
+ function position(x,y,w,h){
+  const padX=Math.max(0,(size*2-w)/2),padY=Math.max(0,(size*2-h)/2);
+  x-=padX;y-=padY;w+=2*padX;h+=2*padY;
+  for(const [key,value] of Object.entries({x,y,width:w,height:h}))outline.setAttribute(key,value);
+  for(const {handle,right,bottom} of corners){
+   handle.setAttribute('x',Math.max(unit,Math.min(scene.width-size-unit,x+right*w-size/2)));
+   handle.setAttribute('y',Math.max(unit,Math.min(scene.height-size-unit,y+bottom*h-size/2)));
+  }
+ }
+ // Scale every member about the opposite corner in document coordinates.
+ const min=Math.min(1,Math.max(...members.map(o=>.01/o.scale)));
+ const max=Math.min(...members.map(o=>30/o.scale));
+ for(const right of [0,1])for(const bottom of [0,1]){
+  const handle=svg('rect',{width:size,height:size,rx:2*unit,fill:'#fff',stroke:'#6846ed','stroke-width':1.8,'vector-effect':'non-scaling-stroke'});
+  handle.style.cursor=right===bottom?'nwse-resize':'nesw-resize';
+  corners.push({handle,right,bottom});root.append(handle);
+  handle.onpointerdown=e=>{
+   if(busy||sending||e.button!==0||!e.isPrimary)return;
+   handle.setPointerCapture(e.pointerId);
+   const ax=box.x+(1-right)*box.width,ay=box.y+(1-bottom)*box.height;
+   const vx=(2*right-1)*box.width,vy=(2*bottom-1)*box.height;
+   const length2=vx*vx+vy*vy;
+   let ratio=1;
+   function preview(t){
+    if(t.pointerId!==e.pointerId||!length2)return;
+    const dx=t.clientX-e.clientX,dy=t.clientY-e.clientY;
+    const projected=1+unit*(dx*vx+dy*vy)/length2;
+    ratio=Math.hypot(dx,dy)<2?1:Math.max(min,Math.min(max,projected));
+    const tx=ax*(1-ratio),ty=ay*(1-ratio);
+    group.setAttribute('transform','translate('+tx+' '+ty+') scale('+ratio+')');
+    position(box.x*ratio+tx,box.y*ratio+ty,box.width*ratio,box.height*ratio);
+    $('caption').textContent='Resize · '+Math.round(ratio*100)+'%';
+   }
+   function finish(t){
+    if(t.pointerId!==e.pointerId)return;
+    handle.onpointermove=handle.onpointerup=handle.onlostpointercapture=null;
+    if(t.type==='pointerup'){
+     preview(t);
+     if(Math.abs(ratio-1)>1e-8){
+      checkpoint();
+      for(const o of members){
+       o.x=ax+(o.x-ax)*ratio;
+       o.y=ay+(o.y-ay)*ratio;
+       o.scale=Math.min(30,o.scale*ratio);
+      }
+     }
+    }
+    draw();
+   }
+   handle.onpointermove=preview;
+   handle.onpointerup=handle.onlostpointercapture=finish;
+  };
+ }
+ position(box.x,box.y,box.width,box.height);
+}
 function canvas(){
  const sheet=$('sheet');sheet.replaceChildren();
  if($('recent'))$('recent').hidden=!!pid;
@@ -75,6 +185,9 @@ function canvas(){
  if(mode!=='edit'){const image=el('img');image.src=file(vid,mode);image.alt=mode+' preview';sheet.append(image);return}
  const root=svg('svg',{viewBox:'0 0 '+scene.width+' '+scene.height});
  sheet.append(root);
+ const resizing=tool==='resizeTool';
+ sheet.classList.toggle('resizing',resizing);
+ const group=selectedGroup||(resizing&&chosen>=0)?svg('g',{}):null,members=[];
  scene.layers.forEach((o,i)=>{
   let fill=o.fill;
   if(Array.isArray(fill)){
@@ -82,31 +195,38 @@ function canvas(){
    grad.append(svg('stop',{'stop-color':a}),svg('stop',{offset:1,'stop-color':b}));root.append(grad);fill='url(#paint'+i+')';
   }
   const path=svg('path',{d:o.d,fill,stroke:o.stroke,'stroke-width':o.width,'stroke-linejoin':'round','stroke-linecap':'round',transform:transform(o)});
-  root.append(path);
+  path.dataset.layer=i;
+  // Groups are contiguous in paint order, so this wrapper preserves stacking.
+  if(group&&(selectedGroup?o.groups?.includes(selectedGroup):i===chosen)){
+   if(!members.length)root.append(group);
+   members.push(o);group.append(path);
+  }else root.append(path);
   if(o.hidden){path.setAttribute('display','none');return}
+  if(resizing){
+   path.onclick=()=>{if(!busy&&!sending){selectShape(i);draw()}};
+   return;
+  }
   if(i===chosen){
    const box=path.getBBox();
    root.append(svg('rect',{x:box.x,y:box.y,width:box.width,height:box.height,fill:'none',stroke:'#7957fb','stroke-width':1.5,'vector-effect':'non-scaling-stroke','pointer-events':'none',transform:transform(o)}));
   }
-  path.onpointerdown=e=>{
-   if(busy||sending||e.button!==0)return;
-   selectShape(i);path.setPointerCapture(e.pointerId);
-   const factor=scene.width/root.getBoundingClientRect().width;
-   drag={x:e.clientX,y:e.clientY,ox:o.x,oy:o.y,moved:false};
-   path.onpointermove=t=>{
-    if(!drag)return;
-    const dx=t.clientX-drag.x,dy=t.clientY-drag.y;
-    if(!drag.moved){if(Math.hypot(dx,dy)<3)return;checkpoint();drag.moved=true;root.querySelector('rect')?.remove()}
-    o.x=Math.round(drag.ox+dx*factor);o.y=Math.round(drag.oy+dy*factor);path.setAttribute('transform',transform(o));
-   };
-   path.onlostpointercapture=()=>{drag=null;draw()};
-  };
+  bindMove(root,path,path,[o],i);
  });
- if(nodes&&chosen>=0&&!scene.layers[chosen].hidden&&!busy&&!sending)editNodes(root);
+ if(group&&members.some(o=>!o.hidden)){
+  if(resizing){resizeHandles(root,group,members);return}
+  const box=group.getBBox(),pad=4*scene.width/root.getBoundingClientRect().width;
+  const frame=svg('rect',{x:box.x-pad,y:box.y-pad,width:box.width+2*pad,height:box.height+2*pad,
+   fill:'transparent',stroke:'#7957fb','stroke-width':1.5,'stroke-dasharray':'6 3','vector-effect':'non-scaling-stroke'});
+  frame.style.cursor='move';
+  root.append(frame);
+  bindMove(root,frame,group,members);
+ }
+ if(tool==='nodes'&&chosen>=0&&!scene.layers[chosen].hidden&&!busy&&!sending)editNodes(root);
 }
 const expanded=new Set();
 let selectedGroup=null;
 function selectShape(i){
+ if(i<0&&tool==='nodes')tool='moveTool';
  selectedGroup=null;chosen=i;
  for(const id of scene?.layers[i]?.groups||[])expanded.add(id);
 }
@@ -130,6 +250,30 @@ function organizeLayers(layers){
   start=end;
  }
 }
+// Siblings and their items are front-first. The saved SVG paints back-first.
+function reorderLayers(siblings,from,to){
+ if(from===to||busy||sending||dirty&&mode!=='edit')return;
+ const node=siblings[from],target=siblings[to],layers=scene.layers;
+ const start=layers.indexOf(node.items.at(-1));
+ const destination=from<to?layers.indexOf(target.items.at(-1)):layers.indexOf(target.items[0])+1-node.items.length;
+ change(()=>{
+  const moved=layers.splice(start,node.items.length);
+  layers.splice(destination,0,...moved);
+  if(node.id){selectShape(-1);selectedGroup=node.id}else selectShape(destination);
+ });
+ $('layers').querySelector('.selected')?.scrollIntoView({block:'nearest'});
+}
+function orderControls(siblings,index){
+ const controls=el('div',null,'vrow layer-order');
+ const last=siblings.length-1;
+ for(const [label,title,to] of [['Front','Bring to front',0],['↑ Up','Bring forward',index-1],['↓ Down','Send backward',index+1],['Back','Send to back',last]]){
+  const b=btn(label,()=>reorderLayers(siblings,index,to));
+  b.title=title;b.setAttribute('aria-label',title);
+  b.disabled=to===index||to<0||to>last;
+  controls.append(b);
+ }
+ return controls;
+}
 function layerTree(list){
  const root={children:[]};
  for(let i=scene.layers.length-1;i>=0;i--){
@@ -146,7 +290,11 @@ function layerTree(list){
   }
   parent.children.push({i,shape,items:[shape]});
  }
- function row(node,depth){
+ let dragged=null,marker=null;
+ function clearMarker(){
+  marker?.removeAttribute('data-drop');marker=null;
+ }
+ function row(node,depth,index,siblings){
   const {id,shape,i,items}=node;
   const line=el('div',null,'layer-line');
   line.style.paddingLeft=Math.min(depth,6)*10+'px';
@@ -163,10 +311,42 @@ function layerTree(list){
    line.append(toggle);
   }
   const pick=btn(label,()=>{
-   if(id){selectedGroup=id;chosen=-1}else selectShape(i);
+   if(id){selectShape(-1);selectedGroup=id}else selectShape(i);
    mode='edit';draw();
   });
   pick.title=label;
+  if(mode==='edit'&&!busy&&!sending&&siblings.length>1){
+   pick.draggable=true;
+   pick.ondragstart=e=>{
+    dragged={siblings,index};
+    e.dataTransfer.effectAllowed='move';
+    e.dataTransfer.setData('text/plain',label);
+   };
+   pick.ondragend=()=>{clearMarker();dragged=null};
+   function dropIndex(e){
+    const box=line.getBoundingClientRect();
+    const below=e.clientY>=box.top+box.height/2;
+    return index+Number(below)-Number(dragged.index<index);
+   }
+   line.ondragover=e=>{
+    if(!dragged)return;
+    e.preventDefault();e.stopPropagation();clearMarker();
+    if(dragged.siblings!==siblings||dragged.index===index||dropIndex(e)===dragged.index){
+     e.dataTransfer.dropEffect='none';return;
+    }
+    e.dataTransfer.dropEffect='move';
+    marker=line;
+    const box=line.getBoundingClientRect();
+    line.dataset.drop=e.clientY<box.top+box.height/2?'above':'below';
+   };
+   line.ondragleave=e=>{if(marker===line&&!line.contains(e.relatedTarget))clearMarker()};
+   line.ondrop=e=>{
+    if(!dragged)return;
+    e.preventDefault();e.stopPropagation();clearMarker();
+    if(dragged.siblings===siblings)reorderLayers(siblings,dragged.index,dropIndex(e));
+    dragged=null;
+   };
+  }
   if(id?selectedGroup===id:i===chosen)pick.className='selected';
   if(shape){
    const sw=el('i');sw.style.background=Array.isArray(shape.fill)?shape.fill[4]:shape.fill;pick.prepend(sw);
@@ -186,24 +366,35 @@ function layerTree(list){
   icon.append(svg('path',{d:'M2 12Q12 -3 22 12Q12 27 2 12Z'}),svg('circle',{cx:12,cy:12,r:3}));
   if(!visible){icon.append(svg('path',{d:'M3 3L21 21'}));pick.style.opacity='.55'}
   eye.append(icon);line.append(eye);list.append(line);
-  if(id&&expanded.has(id))for(const child of node.children)row(child,depth+1);
+  if(id&&expanded.has(id))node.children.forEach((child,j,children)=>row(child,depth+1,j,children));
  }
- for(const child of root.children)row(child,0);
+ root.children.forEach((child,j,children)=>row(child,0,j,children));
+ // Keep order controls available even if the selected item's parent is collapsed.
+ if(mode==='edit'&&(selectedGroup||chosen>=0)){
+  const selection=selectedGroup?scene.layers.find(o=>o.groups?.includes(selectedGroup)):scene.layers[chosen];
+  let siblings=root.children;
+  for(const group of selection?.groups||[]){
+   if(group===selectedGroup)break;
+   siblings=siblings.find(n=>n.id===group).children;
+  }
+  const index=siblings.findIndex(n=>selectedGroup?n.id===selectedGroup:n.i===chosen);
+  if(index>=0)return orderControls(siblings,index);
+ }
 }
 function properties(){
  const list=$('layers'),panel=$('props');list.replaceChildren();panel.replaceChildren();
  if(!scene?.layers.length)list.append(el('p','Add a shape or generate artwork to see its layers here.','vempty'));
- if(scene)layerTree(list);
+ const order=scene&&layerTree(list);
  if(!scene||busy||sending)return;
  const o=scene.layers[chosen];
  function control(label,value,type,fn){
-  const l=el('label',label),input=el('input');input.type=type;if(type==='number')input.step='any';input.value=value;
+  const l=el('label',label),input=el('input');input.type=type;if(type==='number')input.step='any';input.value=type==='number'?Number(value.toFixed(4)):value;
   input.onchange=()=>change(()=>fn(type==='number'?Number(input.value):input.value));l.append(input);return l;
  }
  const grid=el('div',null,'gridprops');
  if(selectedGroup&&mode==='edit'){
   const members=scene.layers.filter(layer=>layer.groups?.includes(selectedGroup));
-  panel.append(el('h2',selectedGroup.replace(/[-_]+/g,' ')),el('p',members.length+' shapes · Move together by pixels','vempty'));
+  panel.append(el('h2',selectedGroup.replace(/[-_]+/g,' ')),order,el('p',members.length+' shapes · '+(tool==='resizeTool'?'Drag a corner to resize the group proportionally.':'Drag inside the frame to move the group. Click a shape to edit it separately.'),'vempty'));
   for(const axis of ['x','y'])grid.append(control('Δ '+axis.toUpperCase(),0,'number',delta=>{
    for(const layer of members)layer[axis]+=delta;
   }));
@@ -211,11 +402,11 @@ function properties(){
   return;
  }
  if(!o||mode!=='edit'){
-  panel.append(el('h2','Canvas'),el('p','Select a layer to edit its path or drag it on the canvas.','vempty'));
+  panel.append(el('h2','Canvas'),el('p',tool==='resizeTool'?'Select a group or shape, then drag a corner to resize it.':'Select a group to move it together, or drag a single shape on the canvas.','vempty'));
   if(mode==='edit'){for(const k of ['width','height'])grid.append(control(k,scene[k],'number',v=>scene[k]=Math.max(32,Math.min(4096,Math.round(v)))));panel.append(grid)}
   return;
  }
- panel.append(el('h2',o.name));
+ panel.append(el('h2',o.name),order);
  for(const k of ['x','y','scale'])grid.append(control(k.toUpperCase(),o[k],'number',v=>o[k]=k==='scale'?Math.max(.01,Math.min(30,v)):v));
  if(Array.isArray(o.fill)){
   for(const j of [4,5])grid.append(control(j===4?'From':'To',o.fill[j],'color',v=>o.fill[j]=v));
@@ -228,16 +419,7 @@ function properties(){
  const path=el('textarea');path.value=o.d;path.setAttribute('aria-label','SVG path');path.onchange=()=>change(()=>o.d=path.value);
  panel.append(path);
  const actions=el('div',null,'vrow');
- // Move past a sibling group as a unit, without splitting its descendants.
- const shift=by=>{
-  const a=scene.layers,depth=o.groups?.length||0,next=a[chosen+by];
-  if(!next||o.groups?.some((id,j)=>next.groups?.[j]!==id))return;
-  let target=chosen+by;
-  const sibling=next.groups?.[depth];
-  if(sibling)while(a[target+by]?.groups?.[depth]===sibling)target+=by;
-  change(()=>{a.splice(chosen,1);a.splice(target,0,o);chosen=target});
- };
- actions.append(btn('↑',()=>shift(1)),btn('↓',()=>shift(-1)),btn('Duplicate',()=>change(()=>{scene.layers.splice(chosen+1,0,{...structuredClone(o),name:'copy'+Date.now(),x:o.x+15});selectShape(chosen+1)})),btn('Delete',()=>change(()=>{scene.layers.splice(chosen,1);chosen=-1})));
+ actions.append(btn('Duplicate',()=>change(()=>{scene.layers.splice(chosen+1,0,{...structuredClone(o),name:'copy'+Date.now(),x:o.x+15});selectShape(chosen+1)})),btn('Delete',()=>change(()=>{scene.layers.splice(chosen,1);chosen=-1})));
  panel.append(actions);
 }
 function draw(){
@@ -557,7 +739,10 @@ $('sample').onclick=()=>{
   selectShape(4);
  });
 };
-$('nodes').onclick=()=>{nodes=!nodes;draw()};
+for(const id of ['moveTool','resizeTool','nodes'])$(id).onclick=()=>{
+ tool=id==='nodes'&&tool===id?'moveTool':id;
+ draw();
+};
 function editNodes(root){
  const o=scene.layers[chosen], path=root.querySelectorAll('path')[chosen];
  if(!o||!path)return;

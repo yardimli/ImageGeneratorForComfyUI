@@ -46,6 +46,14 @@
         <section class="vcenter">
             <div class="vtools">
                 <div id="formats">@foreach(['edit'=>'Edit','svg'=>'SVG','proof'=>'EPS','png'=>'PNG'] as $id=>$label)<button data-mode="{{ $id }}">{{ $label }}</button>@endforeach</div>
+                <div class="vtransform" role="group" aria-label="Canvas tools">
+                    <button type="button" id="moveTool" aria-label="Move" aria-pressed="true" title="Move — drag a layer or selected group">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/></svg>
+                    </button>
+                    <button type="button" id="resizeTool" aria-label="Resize" aria-pressed="false" title="Resize — drag a corner to scale proportionally">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20L20 4M12 4h8v8M4 12v8h8"/></svg>
+                    </button>
+                </div>
                 <button id="nodes" disabled>Nodes</button><span id="dims"></span>
                 <button id="minus" aria-label="Zoom out">−</button><button id="zoom">Fit</button><button id="plus" aria-label="Zoom in">＋</button>
             </div>
