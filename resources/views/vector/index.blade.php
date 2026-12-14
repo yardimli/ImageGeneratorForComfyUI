@@ -30,9 +30,16 @@
                 </div>
                 <input type="file" id="images" accept="image/png,image/jpeg,image/webp" multiple hidden>
                 <div class="vsettings">
-                    <label>Model<select id="model">@foreach(config('vector.models') as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
+                    <label>Model<select id="model" required @disabled(!$models)>
+                        @forelse($models as $id=>$name)
+                            <option value="{{ $id }}">{{ $name }}</option>
+                        @empty
+                            <option value="">Models unavailable</option>
+                        @endforelse
+                    </select></label>
                     <label>Thinking<select id="effort"><option value="low">Light</option><option value="medium">Medium</option></select></label>
                 </div>
+                @unless($models)<small>OpenRouter models unavailable. Reload to retry.</small>@endunless
                 <button class="primary" id="generate">Generate vector ↗</button>
             </form>
         </aside>

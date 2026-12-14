@@ -25,8 +25,12 @@ class VectorStudioTest extends TestCase
         (require database_path('migrations/2026_12_14_000001_add_call_usage_to_vector_runs.php'))->up();
         (require database_path('migrations/2026_12_14_000002_add_script_review_to_vector_runs.php'))->up();
         (require database_path('migrations/2026_12_14_000003_move_vector_sources_to_files.php'))->up();
+        (require database_path('migrations/2026_12_14_000004_add_repair_source_to_vector_runs.php'))->up();
         Storage::fake('s3');
         Storage::fake('local');
+        Storage::disk('local')->put('temp/openrouter_models.json', json_encode(['data' => [
+            ['id' => 'openai/gpt-6.3-astra'], ['id' => 'openai/gpt-6.2-sol'],
+        ]]));
         Http::preventStrayRequests();
         config(['services.openrouter.key' => 'test']);
         $this->actingAs(User::factory()->create());
@@ -184,7 +188,7 @@ PYTHON;
         Http::assertSent(fn ($r) => $r['model'] === 'openai/gpt-6.2-sol' && count($r['messages'][1]['content']) === 4);
         $this->assertCount(4, $this->project->versions()->get());
         $this->postJson($this->url.'/clean')->assertOk();
-        $this->assertEmpty(Storage::disk('local')->allFiles());
+        $this->assertSame(['temp/openrouter_models.json'], Storage::disk('local')->allFiles());
         foreach (['svg', 'eps', 'png', 'proof', 'py', 'scene'] as $type) {
             $this->get($this->url.'/file/4/'.$type)->assertOk();
         }
@@ -266,7 +270,47 @@ PYTHON;
         $this->postJson($this->url.'/edit', compact('scene'))->assertOk();
         Storage::disk('s3')->delete($this->project->versions()->first()->files['eps']['key']);
         $this->postJson($this->url.'/clean')->assertStatus(503);
-        $this->assertCount(6, Storage::disk('local')->allFiles());
+        $this->assertCount(6, Storage::disk('local')->allFiles($this->project->folder()));
+    }
+
+    public function test_repair_targets_specific_failure_and_requires_fresh_review(): void
+    {
+        $broken = <<<'PYTHON'
+glyph = {"A": 1}
+print(glyph["R"])
+PYTHON;
+        Http::fakeSequence()->push($this->answer($broken))->push($this->answer($this->art()))
+            ->push($this->answer("import os\n".$this->art(80)));
+        $this->post($this->url.'/run', $this->payload() + ['images' => [UploadedFile::fake()->image('a.jpg', 32, 32)]])->assertAccepted();
+        $this->artisan('vector:work --once')->assertSuccessful();
+        $this->getJson($this->url)->assertJsonPath('runs.0.can_repair', true);
+        $source = $this->project->runs()->firstOrFail();
+        $this->assertStringContainsString('art.py line 2', $source->error);
+        $this->assertStringContainsString("KeyError: 'R'", $source->error);
+        $this->postJson($this->url.'/run', $this->payload())->assertAccepted();
+        $this->workWithApprovals();
+        $settings = ['model' => 'openai/gpt-6.2-sol', 'effort' => 'medium'];
+        $endpoint = $this->url.'/runs/'.$source->id.'/repair';
+        $this->postJson($this->url.'/runs/2/repair', $settings)->assertConflict();
+        $this->postJson($endpoint, $settings)->assertAccepted();
+        $this->postJson($endpoint, $settings)->assertConflict();
+        $this->artisan('vector:work --once')->assertSuccessful();
+        $this->getJson($this->url)->assertJsonPath('runs.2.status', 'review')
+            ->assertJsonPath('runs.2.repair_of', $source->id);
+        $request = Http::recorded()[2][0];
+        $parts = $request['messages'][1]['content'];
+        $this->assertSame($settings['model'], $request['model']);
+        $this->assertSame('medium', $request['reasoning']['effort']);
+        $this->assertStringContainsString($broken, $parts[0]['text']);
+        $this->assertStringContainsString($source->error, $parts[0]['text']);
+        $this->assertStringContainsString($source->prompt, $parts[0]['text']);
+        $this->assertSame('image_url', $parts[1]['type']);
+        $this->workWithApprovals();
+        Http::assertSentCount(3);
+        $this->assertSame('failed', $source->fresh()->status);
+        $this->assertSame(2, $this->project->versions()->count());
+        Storage::disk('local')->delete($source->pending_file['key']);
+        $this->postJson($endpoint, $settings)->assertConflict();
     }
 
     public function test_real_script_with_references_and_repair(): void
@@ -315,6 +359,59 @@ PYTHON);
         $engine->execute(<<<'PYTHON'
 print('<svg viewBox="0 0 160 120"><script>alert(1)</script></svg>')
 PYTHON);
+    }
+
+    public function test_vector_models_reuse_shared_cache_and_refresh_after_one_day(): void
+    {
+        $catalog = app(\App\Services\OpenRouterModels::class);
+        $path = Storage::disk('local')->path('temp/openrouter_models.json');
+        $ids = ['openai/gpt-7.9-sol', 'openai/gpt-8-astra', 'openai/gpt-7.10-sol',
+            'openai/gpt-8-sol-pro', 'openai/gpt-8-astra:batch', 'other/gpt-9-sol', 'openai/gpt-7'];
+        Http::fakeSequence()->push(['data' => array_map(fn ($id) => compact('id'), $ids)])->pushStatus(503);
+        touch($path, time() - 86300);
+        clearstatcache();
+        $this->assertCount(2, $catalog->vectorOptions());
+        Http::assertNothingSent();
+        touch($path, time() - 86401);
+        clearstatcache();
+        $options = $catalog->vectorOptions();
+        $this->assertSame([$ids[2], $ids[0], $ids[1]], array_keys($options));
+        clearstatcache();
+        $this->assertCount(7, app(\App\Http\Controllers\LlmController::class)->getModels()['data']);
+        $this->assertSame($options, app(\App\Http\Controllers\VectorController::class)->index()->getData()['models']);
+        foreach (array_slice($ids, 3) as $excluded) {
+            $this->postJson($this->url.'/run', ['model' => $excluded] + $this->payload())->assertUnprocessable();
+            $this->postJson($this->url.'/runs/1/repair', ['model' => $excluded] + $this->payload())->assertUnprocessable();
+        }
+        $this->postJson($this->url.'/run', ['model' => $ids[2]] + $this->payload())->assertAccepted();
+        Http::assertSentCount(1);
+        touch($path, time() - 90000);
+        clearstatcache();
+        $this->assertSame($options, $catalog->vectorOptions());
+        Http::assertSentCount(2);
+    }
+
+    public function test_nested_groups_visibility_and_sol_default(): void
+    {
+        $this->assertSame('openai/gpt-6.2-sol', array_key_first(app(\App\Services\OpenRouterModels::class)->vectorOptions()));
+        $engine = app(VectorEngine::class);
+        $result = $engine->execute(<<<'PYTHON'
+print('<svg viewBox="0 0 100 100"><g id="city" transform="translate(5 0)"><g id="windows"><rect id="lights" width="30" height="20" fill="#ff0000"/></g><path id="roof" d="M40 40H80V70Z"/></g><g id="clouds"><circle cx="90" cy="10" r="4"/></g></svg>')
+PYTHON);
+        $scene = $result['scene'];
+        $this->assertSame([['city','windows'], ['city'], ['clouds']], array_column($scene['layers'], 'groups'));
+        $this->assertStringContainsString('<g id="city"><g id="windows">', $result['svg']);
+        $scene['layers'][0]['hidden'] = true;
+        $edit = $engine->render($scene);
+        $this->assertNotSame($result['png'], $edit['png']);
+        $this->assertStringNotContainsString('#ff0000', $edit['proof']);
+        $this->assertStringNotContainsString('1 0 0 setrgbcolor', $edit['eps']);
+        $again = $engine->execute($edit['program']);
+        $this->assertEquals($scene, $again['scene']);
+        $this->assertTrue($again['scene']['layers'][0]['hidden']);
+        $this->assertSame($edit['png'], $again['png']);
+        $scene['layers'][0]['groups'] = ['bad" onclick="'];
+        $this->postJson($this->url.'/edit', compact('scene'))->assertUnprocessable();
     }
 
     public function test_dense_geometry_survives_render_and_editor_save(): void

@@ -6,7 +6,7 @@
 	use App\Models\LlmPrompt;
 	use Illuminate\Http\Client\Response;
 	use Illuminate\Support\Facades\DB;
-	use Illuminate\Support\Facades\File;
+	use App\Services\OpenRouterModels;
 	use Illuminate\Support\Facades\Http;
 	use Illuminate\Support\Facades\Log;
 	use Throwable;
@@ -45,29 +45,7 @@
 		 */
 		public function getModels(): array
 		{
-			$cachePath = storage_path('app/temp');
-			$cacheFile = $cachePath . '/openrouter_models.json';
-			$cacheDurationInSeconds = 24 * 60 * 60; // 24 hours
-
-			if (File::exists($cacheFile) && (time() - File::lastModified($cacheFile)) < $cacheDurationInSeconds) {
-				$cachedContent = File::get($cacheFile);
-				return json_decode($cachedContent, true);
-			}
-
-			$response = Http::withHeaders([
-				'Accept' => 'application/json',
-				'HTTP-Referer' => config('app.url'),
-				'X-Title' => config('app.name'),
-			])->get($this->apiBaseUrl . '/models');
-
-			$response->throw();
-
-			$modelsData = $response->json();
-
-			File::ensureDirectoryExists($cachePath);
-			File::put($cacheFile, json_encode($modelsData));
-
-			return $modelsData;
+			return app(OpenRouterModels::class)->all();
 		}
 
 		//  Add method to process models for dropdowns.

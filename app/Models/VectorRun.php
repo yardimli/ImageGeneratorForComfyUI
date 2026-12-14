@@ -22,6 +22,12 @@ class VectorRun extends Model
         return hash('sha256', $this->id.':'.$this->calls.':'.$this->pending_file['sha']);
     }
 
+    public function canRepair(): bool
+    {
+        return $this->status === 'failed' && $this->pending_file !== null
+            && str_starts_with((string) $this->error, 'Python or SVG error:');
+    }
+
     public function previousFailure(): ?self
     {
         $previous = $this->project->runs()->where('id', '<', $this->id)->latest('id')->first();

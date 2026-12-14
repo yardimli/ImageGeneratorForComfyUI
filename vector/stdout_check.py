@@ -125,5 +125,15 @@ if __name__ == "__main__":
     except PermissionError:
         sys.exit(REVIEW)
     except Exception as error:
+        # The audit hook blocks traceback's source-file reads. Only report art.py frames.
+        trace = error.__traceback__
+        frames = []
+        while trace:
+            frame = trace.tb_frame.f_code
+            if frame.co_filename == "art.py":
+                frames.append(f"art.py line {trace.tb_lineno} in {frame.co_name}")
+            trace = trace.tb_next
+        for entry in frames[-6:]:
+            print(entry, file=sys.stderr)
         print(f"{type(error).__name__}: {error}", file=sys.stderr)
         sys.exit(1)

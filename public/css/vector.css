@@ -85,6 +85,12 @@ html.dark:has(#vs),html:has(.dark #vs),.dark #vs{--v-scroll:#767d9c;--v-scroll-h
 #vs #downloads a{font-size:12px;padding:5px 8px}
 #vs #props{padding:14px;border-top:1px solid var(--line)}
 #vs #layers{min-height:95px;padding:8px}
+#vs #layers .layer-line{display:flex;align-items:center;gap:2px;margin:2px 0}
+#vs #layers .layer-line button{margin:0;flex:1;width:auto;padding:6px;text-transform:none}
+#vs #layers .layer-line .layer-icon{flex:0 0 24px;padding:4px 0;display:grid;place-items:center;color:var(--muted)}
+#vs #layers .layer-line small{color:var(--muted);font-variant-numeric:tabular-nums}
+#vs #layers .layer-line:has(.selected){background:var(--tint);border-radius:8px}
+#vs #layers .layer-line button[aria-expanded]{font-size:16px;line-height:1.2}
 #vs #layers i{display:inline-block;width:13px;height:13px;border:1px solid #8886;border-radius:4px;margin-right:10px;vertical-align:middle}
 #vs .gridprops{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:10px 0}
 #vs .gridprops label{min-width:0}

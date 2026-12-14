@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\VectorProject;
 use App\Models\VectorRun;
+use App\Services\OpenRouterModels;
 use App\Services\VectorEngine;
 use App\Services\VectorFiles;
 use Illuminate\Http\Request;
@@ -14,7 +15,7 @@ use Throwable;
 
 class VectorController extends Controller
 {
-    public function __construct(private VectorFiles $files)
+    public function __construct(private VectorFiles $files, private OpenRouterModels $models)
     {
         $this->middleware(function ($request, $next) {
             $project = $request->route('project');
@@ -32,7 +33,9 @@ class VectorController extends Controller
         $recent = $projects->take(8);
         $recent->loadMax('versions as preview_id', 'vector_versions.id');
 
-        return view('vector.index', compact('projects', 'recent'));
+        $models = $this->models->vectorOptions();
+
+        return view('vector.index', compact('projects', 'recent', 'models'));
     }
 
     public function create(Request $r)
@@ -51,6 +54,7 @@ class VectorController extends Controller
             if ($run->status === 'review') {
                 $run->review = ['code' => $this->files->read($run->pending_file), 'digest' => $run->reviewDigest()];
             }
+            $run->can_repair = $run->canRepair() && Storage::disk('local')->exists($run->pending_file['key']);
             $run->call_tokens = $run->callTokens();
             $run->call_costs = $run->callCosts();
             $run->cost = VectorRun::summarizeCosts($run->call_costs);
@@ -103,11 +107,39 @@ class VectorController extends Controller
         });
     }
 
+    public function repair(VectorProject $project, $run, Request $r)
+    {
+        abort_unless(VectorRun::canRunAs(auth()->id()), 403, 'Native Python execution is disabled for this account.');
+        $settings = $r->validate([
+            'model' => ['required', Rule::in(array_keys($this->models->vectorOptions()))],
+            'effort' => 'required|in:low,medium',
+        ]);
+        $id = $this->locked($project, function () use ($project, $run, $settings) {
+            $source = $project->runs()->findOrFail($run);
+            abort_unless($source->canRepair(), 409, 'This attempt has no failed script available.');
+            try {
+                $this->files->read($source->pending_file);
+            } catch (Throwable $e) {
+                abort(409, 'The failed script is missing or has changed. Reuse the prompt instead.');
+            }
+            $repair = $project->runs()->create($settings + [
+                'repair_of' => $source->id, 'base_id' => $source->base_id,
+                'prompt' => $source->prompt, 'images' => $source->images,
+                'status' => 'queued', 'budget' => 1,
+            ]);
+            $project->touch();
+
+            return $repair->id;
+        });
+
+        return response()->json(['id' => $id], 202);
+    }
+
     public function generate(VectorProject $project, Request $r)
     {
         abort_unless(VectorRun::canRunAs(auth()->id()), 403, 'Native Python execution is disabled for this account.');
         $input = $r->validate([
-            'prompt' => 'required|string|max:6000', 'model' => ['required', Rule::in(array_keys(config('vector.models')))],
+            'prompt' => 'required|string|max:6000', 'model' => ['required', Rule::in(array_keys($this->models->vectorOptions()))],
             'effort' => 'required|in:low,medium', 'budget' => 'sometimes|integer|in:1',
             'images' => 'sometimes|array|max:4', 'images.*' => 'required|file|mimes:jpeg,jpg,png,webp|max:8192|dimensions:max_width=4096,max_height=4096',
             'base_id' => 'nullable|integer|min:1',
