@@ -75,11 +75,38 @@ PYTHON;
         Http::assertSentCount(2);
     }
 
+    public function test_bound_drawing_methods_render_without_review(): void
+    {
+        $code = <<<'PYTHON'
+import random
+rng = random.Random(236)
+parts = ['<svg viewBox="0 0 1024 1536">']
+add = parts.append
+join = ''.join
+pick = rng.choice
+def group(name):
+    add(f'<g id="{name}">')
+group('evening-sky')
+add(f'<circle cx="512" cy="756" r="{pick([210, 220])}"/>')
+add('</g></svg>')
+print(join(parts))
+PYTHON;
+        Http::fakeSequence()->push($this->answer($code));
+        $this->postJson($this->url.'/run', $this->payload())->assertAccepted();
+        $this->artisan('vector:work --once')->assertSuccessful();
+        $this->getJson($this->url)->assertJsonPath('runs.0.status', 'complete');
+        $this->getJson($this->url.'/version/1')->assertJsonPath('scene.layers.0.groups.0', 'evening-sky');
+        Http::assertSentCount(1);
+    }
+
     public function test_uncertain_programs_stop_before_execution(): void
     {
         $examples = [
             "open('ref1.jpg','rb').read()",
             "from pathlib import Path\nPath('example.txt').read_text()",
+            "parts=[]\nadd=parts.append\nadd(open('ref1.jpg','rb').read())",
+            "parts=[]\nadd=parts.append\nadd=print\nadd('reassigned')",
+            "parts=[]\nadd=parts.append\ndef f(add):\n    add(1)",
             'import socket',
             'import subprocess',
             "getattr(str,'upper')",
@@ -93,6 +120,10 @@ PYTHON;
             $answers->push($this->answer($sample."\n".$this->art()));
         }
         foreach ($examples as $i => $sample) {
+            // Advance the test clock so the generation throttle stays in force.
+            if ($i && $i % 6 === 0) {
+                $this->travel(61)->seconds();
+            }
             $this->postJson($this->url.'/run', $this->payload())->assertStatus(202);
             $this->artisan('vector:work --once')->assertSuccessful();
             $run = $this->getJson($this->url)->assertJsonPath("runs.$i.status", 'review')->json("runs.$i");

@@ -6,6 +6,7 @@ import html
 import math
 import random
 import sys
+from collections import Counter
 from types import SimpleNamespace
 from xml.sax.saxutils import escape, quoteattr
 
@@ -35,6 +36,27 @@ NODES = (
     ast.Constant, ast.JoinedStr, ast.FormattedValue, ast.Compare, ast.cmpop,
     ast.BinOp, ast.operator, ast.UnaryOp, ast.unaryop, ast.BoolOp, ast.boolop,
 )
+
+
+def method_aliases(nodes, modules, scope, functions):
+    # A bare call can use a directly bound, approved method. Keep the binding
+    # intact (the receiver can later change). Don't infer ambiguous aliases.
+    stores = Counter(n.id for n in nodes if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store))
+    reserved = set(BUILTINS) | set(scope) | functions | {n.arg for n in nodes if isinstance(n, ast.arg)}
+    aliases = set()
+    for stmt in nodes:
+        if not isinstance(stmt, ast.Assign) or len(stmt.targets) != 1:
+            continue
+        target, value = stmt.targets[0], stmt.value
+        if not isinstance(target, ast.Name) or not isinstance(value, ast.Attribute):
+            continue
+        if target.id in reserved or stores[target.id] != 1:
+            continue
+        # The normal tree walk still validates every attribute and its receiver.
+        if value.attr in METHODS or (isinstance(value.value, ast.Name) and
+                                     callable(modules.get(value.value.id, {}).get(value.attr))):
+            aliases.add(target.id)
+    return aliases
 
 
 def prepare(source):
@@ -67,6 +89,7 @@ def prepare(source):
     names.update(n.id for n in nodes if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store))
     names.update(n.arg for n in nodes if isinstance(n, ast.arg))
     calls = set(BUILTINS) | functions | {k for k, v in scope.items() if callable(v)}
+    calls.update(method_aliases(nodes, modules, scope, functions))
     output = False
     for n in nodes:
         if not isinstance(n, NODES):
