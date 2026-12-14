@@ -37,6 +37,7 @@
                         <button type="button" data-menu-button class="flex w-full items-center justify-between gap-1 rounded-lg px-3 py-2 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800">Create <span aria-hidden="true">⌄</span></button>
                         <div data-menu-panel class="hidden min-w-56 rounded-xl border border-slate-200 bg-white p-1 shadow-xl lg:absolute lg:left-0 lg:top-full dark:border-slate-700 dark:bg-slate-900">
                             <a class="block rounded-lg px-3 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-800" href="{{ route('prompts.index') }}">Image prompts</a>
+                            <a class="block rounded-lg px-3 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-800" href="{{ route('vector.index') }}">Vector</a>
                             <a class="block rounded-lg px-3 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-800" href="{{ route('prompt-dictionary.index') }}">Prompt dictionary</a>
                             <a class="block rounded-lg px-3 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-800" href="{{ route('image-edit.index') }}">Image editor</a>
                             <a class="block rounded-lg px-3 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-800" href="{{ route('image-editor-pro.index') }}">Image editor pro</a>

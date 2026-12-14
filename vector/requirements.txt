@@ -1,0 +1,5 @@
+fonttools==4.63.0
+resvg-py==0.3.4
+pillow==12.3.0
+numpy>=2.3.3,<3
+svgwrite==1.4.3

@@ -278,3 +278,5 @@
 			Route::post('/update', [UpscaleSettingController::class, 'update'])->name('update');
 		});
 	});
+
+require __DIR__.'/vector.php';

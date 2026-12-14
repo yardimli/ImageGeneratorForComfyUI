@@ -1,0 +1,132 @@
+main:has(#vs){padding:0!important}body:has(#vs) footer{display:none}
+#vs{--paper:#fff;--text:#222333;--soft:#f5f6fb;--muted:#666e82;--line:#e2e4ed;--accent:#6846ed;--tint:#eeeaff;font:13px/1.45 Inter,"Segoe UI",sans-serif;background:var(--paper);color:var(--text)}
+.dark #vs{--paper:#141929;--text:#e9e8f4;--soft:#1e2435;--muted:#b3b9d1;--line:#333850;--tint:#372960}
+/* Scope the page scrollbar and nested scroll areas to Vector Studio. */
+html:has(#vs),#vs{--v-scroll:#8984a5;--v-scroll-hover:#6846ed}
+html.dark:has(#vs),html:has(.dark #vs),.dark #vs{--v-scroll:#767d9c;--v-scroll-hover:#b4a3ff}
+#vs #reviewDialog pre{--v-scroll:#8189aa;--v-scroll-hover:#b4a3ff}
+@supports selector(::-webkit-scrollbar){
+ :is(html:has(#vs),#vs,#vs *)::-webkit-scrollbar{width:7px;height:7px}
+ :is(html:has(#vs),#vs,#vs *)::-webkit-scrollbar-track,
+ :is(html:has(#vs),#vs,#vs *)::-webkit-scrollbar-corner{background:transparent}
+ :is(html:has(#vs),#vs,#vs *)::-webkit-scrollbar-thumb{background:var(--v-scroll);border-radius:8px}
+ :is(html:has(#vs),#vs,#vs *)::-webkit-scrollbar-thumb:hover{background:var(--v-scroll-hover)}
+}
+@supports not selector(::-webkit-scrollbar){
+ html:has(#vs),#vs,#vs *{scrollbar-width:thin;scrollbar-color:var(--v-scroll) transparent}
+}
+#vs [hidden]{display:none!important}
+#vs :is(button,a,select,input,textarea){font:inherit;color:inherit;border-radius:8px;min-width:0}
+#vs :is(button,a,select,input){border:1px solid var(--line);background:var(--paper);padding:7px 10px;white-space:nowrap}
+#vs :is(button,a,select){cursor:pointer;font-weight:550}
+#vs :is(button,a):hover:not(:disabled){background:var(--tint);color:var(--text)}
+#vs :disabled{cursor:default;opacity:.45}
+#vs .primary{background:var(--accent);border-color:transparent;color:white}
+#vs .primary:hover:not(:disabled){background:#5632ce;color:white}
+#vs :is(button,a,input,textarea,select):focus-visible{outline:2px solid #927aff;outline-offset:1px}
+#vs :is(small,label,#caption,#count,#dims,#storageState){font-size:12px;color:var(--muted)}
+#vs h2{font-size:14px;font-weight:650;color:var(--text)}
+#vs :is(.vbar,.vrow,.vhead,.vtools,.vfoot,.vactions,h1,#formats,#downloads){display:flex;align-items:center;gap:8px}
+#vs .vbar{min-height:62px;padding:10px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+#vs h1{font-size:17px;font-weight:700;letter-spacing:-.5px;margin-right:20px}
+#vs h1 svg{color:var(--accent)}
+#vs #projects{max-width:215px}
+#vs #storageState{margin-left:auto}
+#vs .vframe{display:grid;grid-template-columns:clamp(300px,24vw,385px) minmax(0,1fr) clamp(265px,20vw,320px);height:calc(100dvh - 128px);min-height:545px}
+#vs :is(.vchat,.vpanel,.vcenter){display:flex;flex-direction:column;min-height:0;min-width:0}
+#vs .vchat{border-right:1px solid var(--line)}
+#vs .vpanel{border-left:1px solid var(--line);overflow:auto}
+#vs :is(.vhead,.vtools,.vfoot,.vactions){padding:10px 15px;min-height:56px;justify-content:space-between;border-bottom:1px solid var(--line)}
+#vs :is(.vfoot,.vactions){border-top:1px solid var(--line);border-bottom:none}
+#vs :is(#history,#layers){overflow:auto;flex:1;padding:14px}
+#vs #history{display:flex;flex-direction:column;gap:14px}
+#vs .vempty{color:var(--muted);padding:14px 4px;line-height:1.7}
+#vs .vturn{border-bottom:1px solid var(--line);padding-bottom:14px}
+#vs .vturn p{white-space:pre-wrap;overflow-wrap:anywhere;padding:9px 11px;background:var(--soft);border-radius:10px;margin:6px 0}
+#vs .vturn img,#vs #refs img{width:44px;height:44px;object-fit:contain;display:inline-block;border-radius:6px;background:var(--soft)}
+#vs .vturn button,#vs #layers button{width:100%;display:flex;align-items:center;gap:9px;margin-top:5px;text-align:left}
+#vs #layers button{border-color:transparent;overflow:hidden;text-overflow:ellipsis;display:block}
+#vs .selected{background:var(--tint)!important;border-color:#ad99ff!important}
+#vs #composer{margin:12px;padding:12px;border:1px solid var(--line);border-radius:14px;box-shadow:0 3px 14px #281d4e0b}
+#vs #composer:focus-within{border-color:#ac98fc}
+#vs textarea{resize:vertical;width:100%;padding:5px;background:var(--paper);border:1px solid var(--line)}
+#vs #prompt{border:0;min-height:76px;outline:none}
+#vs #imageActions{flex-wrap:wrap;gap:6px}
+#vs #imageActions button{padding:6px 8px;font-size:12px}
+#vs #refs{display:flex;gap:5px;flex-wrap:wrap}
+#vs #refs button{padding:2px}
+#vs .vturn .refThumb,#vs #refs .refThumb{display:inline-flex;width:auto;padding:2px;cursor:zoom-in;vertical-align:middle;margin-right:4px}
+#vs #refs .refItem{display:flex;align-items:center}
+#vs #refs .removeRef{width:24px;height:26px;font-size:17px;line-height:1}
+#vs #referenceDialog{width:min(95vw,1200px);height:92dvh;max-height:95dvh;padding:14px;border:1px solid var(--line)}
+#vs #referenceDialog[open]{display:flex;flex-direction:column;gap:12px}
+#vs #referenceTitle{margin-right:auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#vs #referenceView{flex:1;min-height:0;overflow:auto;display:flex;background:var(--soft);border-radius:8px}
+#vs #referenceFull{width:100%;height:100%;object-fit:contain;cursor:zoom-in}
+#vs #referenceView.actual #referenceFull{flex:none;width:auto;height:auto;max-width:none;max-height:none;margin:auto;align-self:center;cursor:zoom-out}
+#vs #referenceError{margin:auto}
+#vs .vsettings{display:grid;grid-template-columns:minmax(0,1fr) 100px;gap:5px;margin:14px 0}
+#vs .vsettings select,#vs label input{width:100%;color:var(--text);padding:6px 3px;margin-top:4px}
+#vs #generate{width:100%;padding:10px}
+#vs .vtools{justify-content:flex-start;gap:3px;flex-wrap:wrap}
+#vs .vtools button{border:none;padding:6px 9px}
+#vs #formats{gap:2px;background:var(--soft);border-radius:9px;padding:3px}
+#vs #formats button{background:transparent;font-size:12px}
+#vs #dims{margin-left:auto;margin-right:10px}
+#vs #stage{position:relative;display:flex;overflow:auto;flex:1;padding:22px;background-color:var(--soft);background-image:radial-gradient(#8684993a 1px,transparent 1px);background-size:18px 18px}
+#vs #welcome{margin:auto;text-align:center;max-width:390px;padding:8px}
+#vs #welcome h2{font-size:24px;letter-spacing:-.7px}
+#vs #welcome p{color:var(--muted);max-width:290px;margin:9px auto 22px;font-size:14px}
+#vs #welcome svg{max-height:240px;width:100%;filter:drop-shadow(0 12px 16px #45277525)}
+#vs #sheet{margin:auto;flex:none;background:white;box-shadow:0 8px 25px #12122d20}
+#vs #sheet>*{width:100%;height:100%;max-width:none;touch-action:none}
+#vs #sheet path{cursor:move}
+#vs .vfoot{flex-wrap:wrap}
+#vs #downloads a{font-size:12px;padding:5px 8px}
+#vs #props{padding:14px;border-top:1px solid var(--line)}
+#vs #layers{min-height:95px;padding:8px}
+#vs #layers i{display:inline-block;width:13px;height:13px;border:1px solid #8886;border-radius:4px;margin-right:10px;vertical-align:middle}
+#vs .gridprops{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:10px 0}
+#vs .gridprops label{min-width:0}
+#vs #props input{height:32px;padding:4px}
+#vs #props textarea{font-family:monospace;font-size:12px;height:60px}
+#vs #props .vrow button{font-size:12px;padding:5px 8px}
+#vs dialog{background:var(--paper);color:var(--text);border-radius:15px;margin:auto;width:min(90vw,390px);padding:24px}
+#vs #reviewDialog{width:min(94vw,1050px);height:min(90dvh,900px);padding:20px;border:1px solid var(--line)}
+#vs #reviewDialog[open]{display:flex;flex-direction:column;gap:12px}
+#vs #reviewTitle{font-size:18px;margin-right:auto}
+#vs #reviewInfo{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+#vs #reviewWarning{background:var(--soft);border-left:3px solid #d98c36;border-radius:6px;padding:10px}
+#vs #reviewDialog pre{white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4;flex:1;overflow:auto;min-height:100px;padding:16px;background:#161a2a;color:#e4eaff;border-radius:10px;user-select:text;font:14px/1.6 Consolas,monospace}
+#vs #reviewDialog code{font:inherit;color:inherit}
+#vs #reviewError{margin-right:auto;color:var(--muted)}
+#vs #reviewDialog .vrow{flex-wrap:wrap}
+#vs dialog::backdrop{background:#13112866}
+#vs dialog label{display:block;margin:18px 0}
+#vs dialog .vrow{justify-content:flex-end}
+#vs #notice{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:60;max-width:90vw;background:#201b37;color:white;border-radius:10px;padding:12px 20px;box-shadow:0 5px 25px #19153544}
+@media(max-width:1050px){#vs .vframe{grid-template-columns:305px minmax(0,1fr);height:auto}#vs .vpanel{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line)}#vs .vpanel .vhead,#vs .vactions{grid-column:1/-1}#vs #layers{max-height:300px}#vs :is(.vcenter,.vchat){height:680px}}
+@media(max-width:730px){#vs .vframe{display:flex;flex-direction:column}#vs .vbar{padding:10px}#vs .vbar h1{width:100%}#vs .vcenter{height:530px;order:-1}#vs .vchat{height:500px}#vs .vpanel{display:flex}#vs #storageState{margin-left:0}#vs #dims{display:none}#vs #projects{max-width:46vw}}
+
+@media(min-width:1051px) and (max-height:745px){
+ #vs .vhead,#vs .vfoot,#vs .vtools,#vs .vactions{padding:6px 10px;min-height:46px}
+ #vs #props{padding:8px 12px}
+ #vs #composer{margin:8px}
+}
+#vs #sheet svg{overflow:visible}
+#vs #sheet{overflow:hidden}
+#vs #projectCost,#vs .callCosts{font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
+#vs .callCosts summary{cursor:pointer}
+#vs #welcome.has-recent{width:100%;max-width:860px;min-width:0}
+#vs #welcome.has-recent>svg,#vs #welcome.has-recent>p{display:none}
+#vs #welcome.has-recent h2{margin-bottom:12px}
+#vs #recent h3{text-align:left;font-size:14px;font-weight:650;margin:20px 0 9px}
+#vs #recentGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+#vs #recentGrid a{display:block;overflow:hidden;text-align:left;padding:5px;text-decoration:none;box-shadow:0 2px 5px #19153509}
+#vs #recentGrid a:hover{border-color:var(--accent)}
+#vs #recentGrid :is(img,.emptyPreview){width:100%;height:clamp(66px,11vh,130px);object-fit:contain;border-radius:5px;background:var(--soft)}
+#vs #recentGrid .emptyPreview{display:grid;place-items:center;color:var(--muted);font-size:11px;white-space:normal;text-align:center}
+#vs #recentGrid strong{display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;font-size:12px;font-weight:600;padding:6px 3px 2px}
+@media(max-width:560px){#vs #recentGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#vs #props h2{overflow-wrap:anywhere}
+#vs :is(#start,#blank,#sample){margin:3px}

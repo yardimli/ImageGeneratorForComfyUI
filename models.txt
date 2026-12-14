@@ -1,0 +1,3339 @@
+> ## Documentation Index
+> Fetch the complete documentation index at: https://fal.ai/docs/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Bytedance Seedream V4.5 API
+
+> API reference for Bytedance Seedream V4.5. A new-generation image creation model ByteDance, Seedream 4.5 integrates image generation and image editing capabilities into a single, unified architecture.
+
+<Tabs>
+  <Tab title="Edit">
+    **Endpoint:** `POST https://fal.run/fal-ai/bytedance/seedream/v4.5/edit`
+    **Endpoint ID:** `fal-ai/bytedance/seedream/v4.5/edit`
+
+    <Card title="Try it in the Playground" icon="play" href="https://fal.ai/models/fal-ai/bytedance/seedream/v4.5/edit/playground">
+      Run this model interactively with your own prompts.
+    </Card>
+
+    ### Quick Start
+
+    <CodeGroup>
+      ```python title="Python" theme={null}
+      import fal_client
+
+      def on_queue_update(update):
+          if isinstance(update, fal_client.InProgress):
+              for log in update.logs:
+                 print(log["message"])
+
+      result = fal_client.subscribe(
+          "fal-ai/bytedance/seedream/v4.5/edit",
+          arguments={
+              "prompt": "Replace the product in Figure 1 with that in Figure 2. For the title copy the text in Figure 3 to the top of the screen, the title should have a clear contrast with the background but not be overly eye-catching.",
+              "image_urls": [
+                  "https://storage.googleapis.com/falserverless/example_inputs/seedreamv45/seedream_v45_edit_input_1.png",
+                  "https://storage.googleapis.com/falserverless/example_inputs/seedreamv45/seedream_v45_edit_input_2.png",
+                  "https://storage.googleapis.com/falserverless/example_inputs/seedreamv45/seedream_v45_edit_input_3.png"
+              ]
+          },
+          with_logs=True,
+          on_queue_update=on_queue_update,
+      )
+      print(result)
+      ```
+
+      ```javascript title="JavaScript" theme={null}
+      import { fal } from "@fal-ai/client";
+
+      const result = await fal.subscribe("fal-ai/bytedance/seedream/v4.5/edit", {
+        input: {
+            prompt: "Replace the product in Figure 1 with that in Figure 2. For the title copy the text in Figure 3 to the top of the screen, the title should have a clear contrast with the background but not be overly eye-catching.",
+            image_urls: [
+              "https://storage.googleapis.com/falserverless/example_inputs/seedreamv45/seedream_v45_edit_input_1.png",
+              "https://storage.googleapis.com/falserverless/example_inputs/seedreamv45/seedream_v45_edit_input_2.png",
+              "https://storage.googleapis.com/falserverless/example_inputs/seedreamv45/seedream_v45_edit_input_3.png"
+            ]
+          },
+        logs: true,
+        onQueueUpdate: (update) => {
+          if (update.status === "IN_PROGRESS") {
+            update.logs.map((log) => log.message).forEach(console.log);
+          }
+        },
+      });
+      console.log(result.data);
+      console.log(result.requestId);
+      ```
+
+      ```bash title="cURL" theme={null}
+      curl --request POST \
+        --url https://fal.run/fal-ai/bytedance/seedream/v4.5/edit \
+        --header "Authorization: Key $FAL_KEY" \
+        --header "Content-Type: application/json" \
+        --data '{
+        "prompt": "Replace the product in Figure 1 with that in Figure 2. For the title copy the text in Figure 3 to the top of the screen, the title should have a clear contrast with the background but not be overly eye-catching.",
+        "image_urls": [
+          "https://storage.googleapis.com/falserverless/example_inputs/seedreamv45/seedream_v45_edit_input_1.png",
+          "https://storage.googleapis.com/falserverless/example_inputs/seedreamv45/seedream_v45_edit_input_2.png",
+          "https://storage.googleapis.com/falserverless/example_inputs/seedreamv45/seedream_v45_edit_input_3.png"
+        ]
+      }'
+      ```
+    </CodeGroup>
+
+    ### Input Schema
+
+    <ParamField body="prompt" type="string" required>
+      The text prompt used to edit the image
+    </ParamField>
+
+    <ParamField body="image_size" type="ImageSize | Enum" default="[object Object]">
+      The size of the generated image. Width and height must be between 1920 and 4096, or total number of pixels must be between 2560*1440 and 4096*4096.
+
+      Possible values: `square_hd`, `square`, `portrait_4_3`, `portrait_16_9`, `landscape_4_3`, `landscape_16_9`, `auto_2K`, `auto_4K`
+    </ParamField>
+
+    <ParamField body="num_images" type="integer" default="1">
+      Number of separate model generations to be run with the prompt. Default value: `1`
+
+      Range: `1` to `6`
+    </ParamField>
+
+    <ParamField body="max_images" type="integer" default="1">
+      If set to a number greater than one, enables multi-image generation. The model will potentially return up to `max_images` images every generation, and in total, `num_images` generations will be carried out. In total, the number of images generated will be between `num_images` and `max_images*num_images`. The total number of images (image inputs + image outputs) must not exceed 15 Default value: `1`
+
+      Range: `1` to `6`
+    </ParamField>
+
+    <ParamField body="seed" type="integer">
+      Random seed to control the stochasticity of image generation.
+    </ParamField>
+
+    <ParamField body="sync_mode" type="boolean" default="false">
+      If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+    </ParamField>
+
+    <ParamField body="enable_safety_checker" type="boolean" default="true">
+      If set to true, the safety checker will be enabled. Default value: `true`
+    </ParamField>
+
+    <ParamField body="image_urls" type="list<string>" required>
+      List of URLs of input images for editing. Presently, up to 10 image inputs are allowed. If over 10 images are sent, only the last 10 will be used.
+    </ParamField>
+
+    ### Output Schema
+
+    <ParamField body="images" type="list<Image>" required>
+      Generated images
+    </ParamField>
+
+    ### Input Example
+
+    ```json theme={null}
+    {
+      "prompt": "Replace the product in Figure 1 with that in Figure 2. For the title copy the text in Figure 3 to the top of the screen, the title should have a clear contrast with the background but not be overly eye-catching.",
+      "image_size": "auto_4K",
+      "num_images": 1,
+      "max_images": 1,
+      "sync_mode": false,
+      "enable_safety_checker": true,
+      "image_urls": [
+        "https://storage.googleapis.com/falserverless/example_inputs/seedreamv45/seedream_v45_edit_input_1.png",
+        "https://storage.googleapis.com/falserverless/example_inputs/seedreamv45/seedream_v45_edit_input_2.png",
+        "https://storage.googleapis.com/falserverless/example_inputs/seedreamv45/seedream_v45_edit_input_3.png"
+      ]
+    }
+    ```
+
+    ### Output Example
+
+    ```json theme={null}
+    {
+      "images": [
+        {
+          "url": "https://storage.googleapis.com/falserverless/example_outputs/seedreamv45/seedream_v45_edit_output.png"
+        }
+      ]
+    }
+    ```
+  </Tab>
+
+  <Tab title="Text To Image">
+    **Endpoint:** `POST https://fal.run/fal-ai/bytedance/seedream/v4.5/text-to-image`
+    **Endpoint ID:** `fal-ai/bytedance/seedream/v4.5/text-to-image`
+
+    <Card title="Try it in the Playground" icon="play" href="https://fal.ai/models/fal-ai/bytedance/seedream/v4.5/text-to-image/playground">
+      Run this model interactively with your own prompts.
+    </Card>
+
+    ### Quick Start
+
+    <CodeGroup>
+      ```python title="Python" theme={null}
+      import fal_client
+
+      def on_queue_update(update):
+          if isinstance(update, fal_client.InProgress):
+              for log in update.logs:
+                 print(log["message"])
+
+      result = fal_client.subscribe(
+          "fal-ai/bytedance/seedream/v4.5/text-to-image",
+          arguments={
+              "prompt": "A selfie of a cat, with the cat as the protagonist. The setting is twilight at the Eiffel Tower. The cat is happy, holding a piece of baklava in its paw. The photo has a slight motion blur and is slightly overexposed. From a selfie angle, with a bit of motion blur, the overall image presents a sense of calm madness. The text \"Seedream 4.5 is on fal\" should be written on the picture at the top in clearly visible font and crisp lettering. The image has a 4:3 aspect ratio"
+          },
+          with_logs=True,
+          on_queue_update=on_queue_update,
+      )
+      print(result)
+      ```
+
+      ```javascript title="JavaScript" theme={null}
+      import { fal } from "@fal-ai/client";
+
+      const result = await fal.subscribe("fal-ai/bytedance/seedream/v4.5/text-to-image", {
+        input: {
+            prompt: "A selfie of a cat, with the cat as the protagonist. The setting is twilight at the Eiffel Tower. The cat is happy, holding a piece of baklava in its paw. The photo has a slight motion blur and is slightly overexposed. From a selfie angle, with a bit of motion blur, the overall image presents a sense of calm madness. The text \"Seedream 4.5 is on fal\" should be written on the picture at the top in clearly visible font and crisp lettering. The image has a 4:3 aspect ratio"
+          },
+        logs: true,
+        onQueueUpdate: (update) => {
+          if (update.status === "IN_PROGRESS") {
+            update.logs.map((log) => log.message).forEach(console.log);
+          }
+        },
+      });
+      console.log(result.data);
+      console.log(result.requestId);
+      ```
+
+      ```bash title="cURL" theme={null}
+      curl --request POST \
+        --url https://fal.run/fal-ai/bytedance/seedream/v4.5/text-to-image \
+        --header "Authorization: Key $FAL_KEY" \
+        --header "Content-Type: application/json" \
+        --data '{
+        "prompt": "A selfie of a cat, with the cat as the protagonist. The setting is twilight at the Eiffel Tower. The cat is happy, holding a piece of baklava in its paw. The photo has a slight motion blur and is slightly overexposed. From a selfie angle, with a bit of motion blur, the overall image presents a sense of calm madness. The text \"Seedream 4.5 is on fal\" should be written on the picture at the top in clearly visible font and crisp lettering. The image has a 4:3 aspect ratio"
+      }'
+      ```
+    </CodeGroup>
+
+    ### Input Schema
+
+    <ParamField body="prompt" type="string" required>
+      The text prompt used to generate the image
+    </ParamField>
+
+    <ParamField body="image_size" type="ImageSize | Enum" default="[object Object]">
+      The size of the generated image. Width and height must be between 1920 and 4096, or total number of pixels must be between 2560*1440 and 4096*4096.
+
+      Possible values: `square_hd`, `square`, `portrait_4_3`, `portrait_16_9`, `landscape_4_3`, `landscape_16_9`, `auto_2K`, `auto_4K`
+    </ParamField>
+
+    <ParamField body="num_images" type="integer" default="1">
+      Number of separate model generations to be run with the prompt. Default value: `1`
+
+      Range: `1` to `6`
+    </ParamField>
+
+    <ParamField body="max_images" type="integer" default="1">
+      If set to a number greater than one, enables multi-image generation. The model will potentially return up to `max_images` images every generation, and in total, `num_images` generations will be carried out. In total, the number of images generated will be between `num_images` and `max_images*num_images`. Default value: `1`
+
+      Range: `1` to `6`
+    </ParamField>
+
+    <ParamField body="seed" type="integer">
+      Random seed to control the stochasticity of image generation.
+    </ParamField>
+
+    <ParamField body="sync_mode" type="boolean" default="false">
+      If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+    </ParamField>
+
+    <ParamField body="enable_safety_checker" type="boolean" default="true">
+      If set to true, the safety checker will be enabled. Default value: `true`
+    </ParamField>
+
+    ### Output Schema
+
+    <ParamField body="images" type="list<Image>" required>
+      Generated images
+    </ParamField>
+
+    <ParamField body="seed" type="integer" required>
+      Seed used for generation
+    </ParamField>
+
+    ### Input Example
+
+    ```json theme={null}
+    {
+      "prompt": "A selfie of a cat, with the cat as the protagonist. The setting is twilight at the Eiffel Tower. The cat is happy, holding a piece of baklava in its paw. The photo has a slight motion blur and is slightly overexposed. From a selfie angle, with a bit of motion blur, the overall image presents a sense of calm madness. The text \"Seedream 4.5 is on fal\" should be written on the picture at the top in clearly visible font and crisp lettering. The image has a 4:3 aspect ratio",
+      "image_size": "auto_2K",
+      "num_images": 1,
+      "max_images": 1,
+      "sync_mode": false,
+      "enable_safety_checker": true
+    }
+    ```
+
+    ### Output Example
+
+    ```json theme={null}
+    {
+      "images": [
+        {
+          "url": "https://storage.googleapis.com/falserverless/example_outputs/seedreamv45/seedream_v45_t2i_output.png"
+        }
+      ],
+      "seed": 42
+    }
+    ```
+  </Tab>
+</Tabs>
+
+ByteDance's Seedream 4.5 transforms existing images through natural language instructions at \$0.04 per edit, processing up to 10 reference images simultaneously for complex multi-source compositions. Trading simple single-image workflows for sophisticated context-aware editing, this unified architecture references multiple sources, copies specific elements between images, and maintains spatial relationships without manual masking. Built for e-commerce teams assembling product composites, designers prototyping layout variations, and marketing workflows requiring consistent brand element integration across visuals.
+
+**Built for:** Multi-image product composites | Layout prototyping with text overlays | Brand asset integration workflows
+
+***
+
+## Natural Language Editing Without Layers
+
+Seedream 4.5 consolidates image generation and editing into a single architecture that interprets spatial references directly from your prompt. Instead of requiring layer masks or selection tools, you describe edits using natural language - "replace the product in Figure 1 with that in Figure 2" or "copy the text from Figure 3 to the top with clear contrast."
+
+**What this means for you:**
+
+* **Multi-source composition:** Reference up to 10 images per edit, enabling complex workflows like product swaps, text overlay copying, and element positioning across multiple source files
+* **Context-aware transformations:** The model maintains depth, perspective, and lighting consistency when integrating elements from different sources - no manual blending required
+* **Resolution flexibility:** Output up to 4 megapixels (2048x2048 maximum) with configurable dimensions between 1920px and 4096px on either axis
+* **Batch generation control:** Run 1-6 separate generations per request, with optional multi-image output (up to 6 images per generation) for exploring variations
+
+***
+
+## Performance That Scales
+
+Seedream 4.5 processes edits in approximately 60 seconds on [fal infrastructure](https://fal.ai/models/fal-ai/bytedance/seedream/v4.5/edit), with pricing structured for production workflows requiring multiple reference images.
+
+| Metric                   | Result          | Context                                                             |
+| :----------------------- | :-------------- | :------------------------------------------------------------------ |
+| **Inference Speed**      | \~60 seconds    | Standard processing time per edit on fal                            |
+| **Cost per Edit**        | \$0.04          | 25 edits per \$1.00 on fal                                          |
+| **Max Reference Images** | 10 images       | Multi-source composition capability (last 10 used if more provided) |
+| **Max Resolution**       | 4MP (2048x2048) | Configurable dimensions between 1920-4096px per axis                |
+
+***
+
+## Technical Specifications
+
+| Spec                 | Details                                                   |
+| :------------------- | :-------------------------------------------------------- |
+| **Architecture**     | Seedream 4.5                                              |
+| **Input Formats**    | Image URLs (up to 10), text prompt                        |
+| **Output Formats**   | PNG images via URL or data URI                            |
+| **Resolution Range** | 1920-4096px per axis, 2560×1440 to 4096×4096 total pixels |
+| **License**          | Commercial use via fal Partner agreement                  |
+
+[API Documentation](https://fal.ai/models/fal-ai/bytedance/seedream/v4.5/edit/api)
+
+***
+
+## How It Stacks Up
+
+**[Bytedance Seedream v4 Edit](https://fal.ai/models/fal-ai/bytedance/seedream/v4/edit)** - Seedream 4.5 expands multi-image input capacity from v4's baseline while maintaining the unified editing architecture. Both versions handle natural language spatial instructions, with v4.5 prioritizing higher reference image limits for complex composition workflows.
+
+**[Bytedance Seededit v3](https://fal.ai/models/fal-ai/bytedance/seededit/v3/edit-image)** - Seedream 4.5 consolidates generation and editing into a single model architecture, trading v3's specialized editing focus for broader capability coverage. Seededit v3 remains purpose-built for pure image-to-image transformation workflows without generation requirements.
+
+**[NAFNet-deblur](https://fal.ai/models/fal-ai/nafnet/deblur)** - Seedream 4.5 handles multi-image composition and semantic editing through natural language, making it ideal for layout assembly and element integration. NAFNet-deblur specializes in single-image restoration tasks like blur removal and artifact correction where semantic understanding isn't required.
+
+## Related
+
+* [Bytedance](/docs/model-api-reference/image-generation-api/bytedance) — Image Generation
+
+## Limitations
+
+* `image_size` restricted to: `square_hd`, `square`, `portrait_4_3`, `portrait_16_9`, `landscape_4_3`, `landscape_16_9`, `auto_2K`, `auto_4K`
+* `num_images` range: 1 to 6
+* `max_images` range: 1 to 6
+* Content moderation via safety checker
+
+
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://fal.ai/docs/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Bytedance Seedream V5 Lite API
+
+> API reference for Bytedance Seedream V5 Lite. Image editing endpoint for the fast Lite version of Seedream 5.0, supporting high quality intelligent image editing with multiple inputs.
+
+<Tabs>
+  <Tab title="Edit">
+    **Endpoint:** `POST https://fal.run/fal-ai/bytedance/seedream/v5/lite/edit`
+    **Endpoint ID:** `fal-ai/bytedance/seedream/v5/lite/edit`
+
+    <Card title="Try it in the Playground" icon="play" href="https://fal.ai/models/fal-ai/bytedance/seedream/v5/lite/edit/playground">
+      Run this model interactively with your own prompts.
+    </Card>
+
+    ### Quick Start
+
+    <CodeGroup>
+      ```python title="Python" theme={null}
+      import fal_client
+
+      def on_queue_update(update):
+          if isinstance(update, fal_client.InProgress):
+              for log in update.logs:
+                 print(log["message"])
+
+      result = fal_client.subscribe(
+          "fal-ai/bytedance/seedream/v5/lite/edit",
+          arguments={
+              "prompt": "Replace the product in Figure 1 with that in Figure 2. Seamlessly render logo in Figure 3 into the product design, in frosted glass texture. Remove any extra text in Figure 1, and design a catchy tagline for the perfume.",
+              "image_urls": [
+                  "https://v3b.fal.media/files/b/0a8f9936/KOsb_qPB_W0ZJ0Ee2OsnU_586e2892841d46f09049ee7199b303d3.png",
+                  "https://v3b.fal.media/files/b/0a8f994e/JroWTogO6jOTFk9b6B3XM_591ca38cef2f44bbba2843cbf80fb1b2.png",
+                  "https://v3b.fal.media/files/b/0a8f9960/Q6pzwXAiFaFPOpSScoE-D_0eca5db19e5242739f127efe49b38922.png"
+              ]
+          },
+          with_logs=True,
+          on_queue_update=on_queue_update,
+      )
+      print(result)
+      ```
+
+      ```javascript title="JavaScript" theme={null}
+      import { fal } from "@fal-ai/client";
+
+      const result = await fal.subscribe("fal-ai/bytedance/seedream/v5/lite/edit", {
+        input: {
+            prompt: "Replace the product in Figure 1 with that in Figure 2. Seamlessly render logo in Figure 3 into the product design, in frosted glass texture. Remove any extra text in Figure 1, and design a catchy tagline for the perfume.",
+            image_urls: [
+              "https://v3b.fal.media/files/b/0a8f9936/KOsb_qPB_W0ZJ0Ee2OsnU_586e2892841d46f09049ee7199b303d3.png",
+              "https://v3b.fal.media/files/b/0a8f994e/JroWTogO6jOTFk9b6B3XM_591ca38cef2f44bbba2843cbf80fb1b2.png",
+              "https://v3b.fal.media/files/b/0a8f9960/Q6pzwXAiFaFPOpSScoE-D_0eca5db19e5242739f127efe49b38922.png"
+            ]
+          },
+        logs: true,
+        onQueueUpdate: (update) => {
+          if (update.status === "IN_PROGRESS") {
+            update.logs.map((log) => log.message).forEach(console.log);
+          }
+        },
+      });
+      console.log(result.data);
+      console.log(result.requestId);
+      ```
+
+      ```bash title="cURL" theme={null}
+      curl --request POST \
+        --url https://fal.run/fal-ai/bytedance/seedream/v5/lite/edit \
+        --header "Authorization: Key $FAL_KEY" \
+        --header "Content-Type: application/json" \
+        --data '{
+        "prompt": "Replace the product in Figure 1 with that in Figure 2. Seamlessly render logo in Figure 3 into the product design, in frosted glass texture. Remove any extra text in Figure 1, and design a catchy tagline for the perfume.",
+        "image_urls": [
+          "https://v3b.fal.media/files/b/0a8f9936/KOsb_qPB_W0ZJ0Ee2OsnU_586e2892841d46f09049ee7199b303d3.png",
+          "https://v3b.fal.media/files/b/0a8f994e/JroWTogO6jOTFk9b6B3XM_591ca38cef2f44bbba2843cbf80fb1b2.png",
+          "https://v3b.fal.media/files/b/0a8f9960/Q6pzwXAiFaFPOpSScoE-D_0eca5db19e5242739f127efe49b38922.png"
+        ]
+      }'
+      ```
+    </CodeGroup>
+
+    ## Examples
+
+    > Change the season to winter. Cover everything in fresh white snow. The trees should be bare with snow on branches. The fallen leaves are replaced by snow. Overcast grey sky. The red car has a thin layer of snow on the hood and roof. Tire tracks in the fresh snow on the road.
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc1a0/MX84wRTkjQh3JwBRTnvwj_5f3fd60da05144579bd30ada3997da10.png" alt="Generated image: Change the season to winter. Cover everything in fresh white snow. The trees sho" />
+    </Frame>
+
+    > Transform these into fluffy Japanese souffle pancakes. Make them much thicker and jigglier looking, tall and wobbly. Add a scoop of vanilla ice cream on top with a drizzle of honey. A small ceramic cup of matcha on the side. Change the setting to a cute Japanese cafe table with a checkered placemat....
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc22e/yYBznQsdzYgLDcFlhVOMQ_152dac218a2549dda8c4b82c0b256718.png" alt="Generated image: Transform these into fluffy Japanese souffle pancakes. Make them much thicker an" />
+    </Frame>
+
+    > Change the weather to an approaching thunderstorm. Dark dramatic storm clouds rolling over the mountains. Lightning bolt striking one of the peaks in the distance. The lake surface is choppy with small waves. Wind bending the trees. The light is eerie and dramatic with a break in the clouds letting ...
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc222/jcpgLgFk3hbrWS_3N32km_89ced5799c884b7c9ba80d19a4e89229.png" alt="Generated image: Change the weather to an approaching thunderstorm. Dark dramatic storm clouds ro" />
+    </Frame>
+
+    ### Input Schema
+
+    <ParamField body="prompt" type="string" required>
+      The text prompt used to edit the image
+    </ParamField>
+
+    <ParamField body="image_size" type="ImageSize | Enum" default="auto_2K">
+      The size of the generated image. Total pixels must be between 2560x1440 and 3072x3072. In case the image size does not fall within these parameters, the image size will be adjusted to by scaling. Default value: `auto_2K`
+
+      Possible values: `square_hd`, `square`, `portrait_4_3`, `portrait_16_9`, `landscape_4_3`, `landscape_16_9`, `auto_2K`, `auto_3K`
+    </ParamField>
+
+    <ParamField body="num_images" type="integer" default="1">
+      Number of separate model generations to be run with the prompt. Default value: `1`
+
+      Range: `1` to `6`
+    </ParamField>
+
+    <ParamField body="max_images" type="integer" default="1">
+      If set to a number greater than one, enables multi-image generation. The model will potentially return up to `max_images` images every generation, and in total, `num_images` generations will be carried out. In total, the number of images generated will be between `num_images` and `max_images*num_images`. Default value: `1`
+
+      Range: `1` to `6`
+    </ParamField>
+
+    <ParamField body="sync_mode" type="boolean" default="false">
+      If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+    </ParamField>
+
+    <ParamField body="enable_safety_checker" type="boolean" default="true">
+      If set to true, the safety checker will be enabled. Default value: `true`
+    </ParamField>
+
+    <ParamField body="image_urls" type="list<string>" required>
+      List of URLs of input images for editing. Presently, up to 10 image inputs are allowed. If over 10 images are sent, only the last 10 will be used.
+    </ParamField>
+
+    ### Output Schema
+
+    <ParamField body="images" type="list<Image>" required>
+      Generated images
+    </ParamField>
+
+    <ParamField body="seed" type="integer" required>
+      Seed used for generation.
+    </ParamField>
+
+    ### Input Example
+
+    ```json theme={null}
+    {
+      "prompt": "Replace the product in Figure 1 with that in Figure 2. Seamlessly render logo in Figure 3 into the product design, in frosted glass texture. Remove any extra text in Figure 1, and design a catchy tagline for the perfume.",
+      "image_size": "auto_2K",
+      "num_images": 1,
+      "max_images": 1,
+      "sync_mode": false,
+      "enable_safety_checker": true,
+      "image_urls": [
+        "https://v3b.fal.media/files/b/0a8f9936/KOsb_qPB_W0ZJ0Ee2OsnU_586e2892841d46f09049ee7199b303d3.png",
+        "https://v3b.fal.media/files/b/0a8f994e/JroWTogO6jOTFk9b6B3XM_591ca38cef2f44bbba2843cbf80fb1b2.png",
+        "https://v3b.fal.media/files/b/0a8f9960/Q6pzwXAiFaFPOpSScoE-D_0eca5db19e5242739f127efe49b38922.png"
+      ]
+    }
+    ```
+
+    ### Output Example
+
+    ```json theme={null}
+    {
+      "images": [
+        {
+          "url": "https://v3b.fal.media/files/b/0a8fbf56/wu9vcxO3xO6lkHv5zdiIs_7aa8564f6e4f4cc795ecb8e923deb2fb.png"
+        }
+      ],
+      "seed": 42
+    }
+    ```
+  </Tab>
+
+  <Tab title="Text To Image">
+    **Endpoint:** `POST https://fal.run/fal-ai/bytedance/seedream/v5/lite/text-to-image`
+    **Endpoint ID:** `fal-ai/bytedance/seedream/v5/lite/text-to-image`
+
+    <Card title="Try it in the Playground" icon="play" href="https://fal.ai/models/fal-ai/bytedance/seedream/v5/lite/text-to-image/playground">
+      Run this model interactively with your own prompts.
+    </Card>
+
+    ### Quick Start
+
+    <CodeGroup>
+      ```python title="Python" theme={null}
+      import fal_client
+
+      def on_queue_update(update):
+          if isinstance(update, fal_client.InProgress):
+              for log in update.logs:
+                 print(log["message"])
+
+      result = fal_client.subscribe(
+          "fal-ai/bytedance/seedream/v5/lite/text-to-image",
+          arguments={
+              "prompt": "Realistic DSLR photograph of anthropomorphic Penkingese dog enjoying a bowl of ramen on the Great Wall of China with the words \"Seedream 5.0 Lite available on fal\" visible at the top."
+          },
+          with_logs=True,
+          on_queue_update=on_queue_update,
+      )
+      print(result)
+      ```
+
+      ```javascript title="JavaScript" theme={null}
+      import { fal } from "@fal-ai/client";
+
+      const result = await fal.subscribe("fal-ai/bytedance/seedream/v5/lite/text-to-image", {
+        input: {
+            prompt: "Realistic DSLR photograph of anthropomorphic Penkingese dog enjoying a bowl of ramen on the Great Wall of China with the words \"Seedream 5.0 Lite available on fal\" visible at the top."
+          },
+        logs: true,
+        onQueueUpdate: (update) => {
+          if (update.status === "IN_PROGRESS") {
+            update.logs.map((log) => log.message).forEach(console.log);
+          }
+        },
+      });
+      console.log(result.data);
+      console.log(result.requestId);
+      ```
+
+      ```bash title="cURL" theme={null}
+      curl --request POST \
+        --url https://fal.run/fal-ai/bytedance/seedream/v5/lite/text-to-image \
+        --header "Authorization: Key $FAL_KEY" \
+        --header "Content-Type: application/json" \
+        --data '{
+        "prompt": "Realistic DSLR photograph of anthropomorphic Penkingese dog enjoying a bowl of ramen on the Great Wall of China with the words \"Seedream 5.0 Lite available on fal\" visible at the top."
+      }'
+      ```
+    </CodeGroup>
+
+    ## Examples
+
+    > A crumbling medieval stone castle floating on a massive chunk of earth above the clouds, thick roots dangling from the bottom, waterfalls cascading off the edges into the mist below, sunset sky painted in amber and violet, a flock of birds circling one tower, cinematic matte painting style, epic fan...
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc193/EKCKuHaYvSdxTaaD4lC0R_b0d7ebf49f1549e69be167d6c84b2070.png" alt="Generated image: A crumbling medieval stone castle floating on a massive chunk of earth above the" />
+    </Frame>
+
+    > A cozy attic reading nook on a rainy afternoon, warm watercolor illustration style. An overstuffed armchair with a patchwork quilt draped over it, a steaming mug of tea on a stack of books, a cat curled up on the windowsill watching rain streak down the glass. Soft warm lamplight, muted earth tones ...
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc193/Hisi7JfhJPercCx4ELfkd_f6878a536b4d4ad48421cdb4049851df.png" alt="Generated image: A cozy attic reading nook on a rainy afternoon, warm watercolor illustration sty" />
+    </Frame>
+
+    > On the left side of a small round marble cafe table, a man in a rust-colored linen shirt leaning forward with his chin on his hand. On the right side, a woman in an oversized cream knit sweater laughing with her head tilted back. Two steaming cappuccinos between them, a croissant on a plate. Warm Pa...
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc18e/8nwm9eNsIdO_pcJhyNc1P_40662ec4209a4dcf9601544a1e776465.png" alt="Generated image: On the left side of a small round marble cafe table, a man in a rust-colored lin" />
+    </Frame>
+
+    ### Input Schema
+
+    <ParamField body="prompt" type="string" required>
+      The text prompt used to generate the image
+    </ParamField>
+
+    <ParamField body="image_size" type="ImageSize | Enum" default="auto_2K">
+      The size of the generated image. Total pixels must be between 2560x1440 and 3072x3072. In case the image size does not fall within these parameters, the image size will be adjusted to by scaling. Default value: `auto_2K`
+
+      Possible values: `square_hd`, `square`, `portrait_4_3`, `portrait_16_9`, `landscape_4_3`, `landscape_16_9`, `auto_2K`, `auto_3K`
+    </ParamField>
+
+    <ParamField body="num_images" type="integer" default="1">
+      Number of separate model generations to be run with the prompt. Default value: `1`
+
+      Range: `1` to `6`
+    </ParamField>
+
+    <ParamField body="max_images" type="integer" default="1">
+      If set to a number greater than one, enables multi-image generation. The model will potentially return up to `max_images` images every generation, and in total, `num_images` generations will be carried out. In total, the number of images generated will be between `num_images` and `max_images*num_images`. Default value: `1`
+
+      Range: `1` to `6`
+    </ParamField>
+
+    <ParamField body="sync_mode" type="boolean" default="false">
+      If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+    </ParamField>
+
+    <ParamField body="enable_safety_checker" type="boolean" default="true">
+      If set to true, the safety checker will be enabled. Default value: `true`
+    </ParamField>
+
+    ### Output Schema
+
+    <ParamField body="images" type="list<Image>" required>
+      Generated images
+    </ParamField>
+
+    <ParamField body="seed" type="integer" required>
+      Seed used for generation.
+    </ParamField>
+
+    ### Input Example
+
+    ```json theme={null}
+    {
+      "prompt": "Realistic DSLR photograph of anthropomorphic Penkingese dog enjoying a bowl of ramen on the Great Wall of China with the words \"Seedream 5.0 Lite available on fal\" visible at the top.",
+      "image_size": "auto_2K",
+      "num_images": 1,
+      "max_images": 1,
+      "sync_mode": false,
+      "enable_safety_checker": true
+    }
+    ```
+
+    ### Output Example
+
+    ```json theme={null}
+    {
+      "images": [
+        {
+          "url": "https://v3b.fal.media/files/b/0a8fbf48/fv693UaOADKqnujJRZN90_4518fc5e1fed4fb29963b22a8cc3d5a6.png"
+        }
+      ],
+      "seed": 42
+    }
+    ```
+  </Tab>
+</Tabs>
+
+ByteDance's Seedream 5.0 Lite delivers fast, intelligent and high quality image editing suitable for creative advertising and real-world usecases. It can process up to 10 reference images simultaneously for complex multi-source compositions.
+
+**Built for:** Product mockup generation | Marketing asset creation | Creative iteration workflows
+
+***
+
+**What this means for you:**
+
+* **High-resolution output:** Generate images up to 3072x3072 pixels with flexible aspect ratios.
+* **Multi-image generation:** Request up to 6 separate generations per API call, with the option to generate multiple variations per generation using `max_images`
+* **Safety integration:** Built-in content filtering enabled by default, with the option to disable for controlled environments
+
+***
+
+| Metric                   | Result          | Context                                                             |
+| :----------------------- | :-------------- | :------------------------------------------------------------------ |
+| **Cost per Image**       | \$0.035         | Cheaper than Nano Banana and Seedream 4.5                           |
+| **Max Resolution**       | 9MP (3072x3072) | Total pixel count between 3.7MP and 9.43MP supported                |
+| **Batch Capability**     | 1-6 images      | Per generation, with multi-generation support via `max_images`      |
+| **Max Reference Images** | 10 images       | Multi-source composition capability (last 10 used if more provided) |
+| **Output Format**        | PNG via URL     | Async by default, sync mode available for data URI returns          |
+
+***
+
+## Technical Specifications
+
+| Spec                 | Details                                             |
+| :------------------- | :-------------------------------------------------- |
+| **Architecture**     | Seedream 5.0 Lite                                   |
+| **Input Formats**    | Text prompts with detailed natural language support |
+| **Output Formats**   | PNG images delivered via HTTPS URL or data URI      |
+| **Resolution Range** | 2560x1440 to 3072x3072 total pixels                 |
+| **License**          | Commercial use permitted under partner agreement    |
+
+## Related
+
+* [Bytedance](/docs/model-api-reference/image-generation-api/bytedance) — Image Generation
+
+## Limitations
+
+* `image_size` restricted to: `square_hd`, `square`, `portrait_4_3`, `portrait_16_9`, `landscape_4_3`, `landscape_16_9`, `auto_2K`, `auto_3K`
+* `num_images` range: 1 to 6
+* `max_images` range: 1 to 6
+* Content moderation via safety checker
+
+
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://fal.ai/docs/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Bytedance Seedream V5 Lite API
+
+> API reference for Bytedance Seedream V5 Lite. Image editing endpoint for the fast Lite version of Seedream 5.0, supporting high quality intelligent image editing with multiple inputs.
+
+<Tabs>
+  <Tab title="Edit">
+    **Endpoint:** `POST https://fal.run/fal-ai/bytedance/seedream/v5/lite/edit`
+    **Endpoint ID:** `fal-ai/bytedance/seedream/v5/lite/edit`
+
+    <Card title="Try it in the Playground" icon="play" href="https://fal.ai/models/fal-ai/bytedance/seedream/v5/lite/edit/playground">
+      Run this model interactively with your own prompts.
+    </Card>
+
+    ### Quick Start
+
+    <CodeGroup>
+      ```python title="Python" theme={null}
+      import fal_client
+
+      def on_queue_update(update):
+          if isinstance(update, fal_client.InProgress):
+              for log in update.logs:
+                 print(log["message"])
+
+      result = fal_client.subscribe(
+          "fal-ai/bytedance/seedream/v5/lite/edit",
+          arguments={
+              "prompt": "Replace the product in Figure 1 with that in Figure 2. Seamlessly render logo in Figure 3 into the product design, in frosted glass texture. Remove any extra text in Figure 1, and design a catchy tagline for the perfume.",
+              "image_urls": [
+                  "https://v3b.fal.media/files/b/0a8f9936/KOsb_qPB_W0ZJ0Ee2OsnU_586e2892841d46f09049ee7199b303d3.png",
+                  "https://v3b.fal.media/files/b/0a8f994e/JroWTogO6jOTFk9b6B3XM_591ca38cef2f44bbba2843cbf80fb1b2.png",
+                  "https://v3b.fal.media/files/b/0a8f9960/Q6pzwXAiFaFPOpSScoE-D_0eca5db19e5242739f127efe49b38922.png"
+              ]
+          },
+          with_logs=True,
+          on_queue_update=on_queue_update,
+      )
+      print(result)
+      ```
+
+      ```javascript title="JavaScript" theme={null}
+      import { fal } from "@fal-ai/client";
+
+      const result = await fal.subscribe("fal-ai/bytedance/seedream/v5/lite/edit", {
+        input: {
+            prompt: "Replace the product in Figure 1 with that in Figure 2. Seamlessly render logo in Figure 3 into the product design, in frosted glass texture. Remove any extra text in Figure 1, and design a catchy tagline for the perfume.",
+            image_urls: [
+              "https://v3b.fal.media/files/b/0a8f9936/KOsb_qPB_W0ZJ0Ee2OsnU_586e2892841d46f09049ee7199b303d3.png",
+              "https://v3b.fal.media/files/b/0a8f994e/JroWTogO6jOTFk9b6B3XM_591ca38cef2f44bbba2843cbf80fb1b2.png",
+              "https://v3b.fal.media/files/b/0a8f9960/Q6pzwXAiFaFPOpSScoE-D_0eca5db19e5242739f127efe49b38922.png"
+            ]
+          },
+        logs: true,
+        onQueueUpdate: (update) => {
+          if (update.status === "IN_PROGRESS") {
+            update.logs.map((log) => log.message).forEach(console.log);
+          }
+        },
+      });
+      console.log(result.data);
+      console.log(result.requestId);
+      ```
+
+      ```bash title="cURL" theme={null}
+      curl --request POST \
+        --url https://fal.run/fal-ai/bytedance/seedream/v5/lite/edit \
+        --header "Authorization: Key $FAL_KEY" \
+        --header "Content-Type: application/json" \
+        --data '{
+        "prompt": "Replace the product in Figure 1 with that in Figure 2. Seamlessly render logo in Figure 3 into the product design, in frosted glass texture. Remove any extra text in Figure 1, and design a catchy tagline for the perfume.",
+        "image_urls": [
+          "https://v3b.fal.media/files/b/0a8f9936/KOsb_qPB_W0ZJ0Ee2OsnU_586e2892841d46f09049ee7199b303d3.png",
+          "https://v3b.fal.media/files/b/0a8f994e/JroWTogO6jOTFk9b6B3XM_591ca38cef2f44bbba2843cbf80fb1b2.png",
+          "https://v3b.fal.media/files/b/0a8f9960/Q6pzwXAiFaFPOpSScoE-D_0eca5db19e5242739f127efe49b38922.png"
+        ]
+      }'
+      ```
+    </CodeGroup>
+
+    ## Examples
+
+    > Change the season to winter. Cover everything in fresh white snow. The trees should be bare with snow on branches. The fallen leaves are replaced by snow. Overcast grey sky. The red car has a thin layer of snow on the hood and roof. Tire tracks in the fresh snow on the road.
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc1a0/MX84wRTkjQh3JwBRTnvwj_5f3fd60da05144579bd30ada3997da10.png" alt="Generated image: Change the season to winter. Cover everything in fresh white snow. The trees sho" />
+    </Frame>
+
+    > Transform these into fluffy Japanese souffle pancakes. Make them much thicker and jigglier looking, tall and wobbly. Add a scoop of vanilla ice cream on top with a drizzle of honey. A small ceramic cup of matcha on the side. Change the setting to a cute Japanese cafe table with a checkered placemat....
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc22e/yYBznQsdzYgLDcFlhVOMQ_152dac218a2549dda8c4b82c0b256718.png" alt="Generated image: Transform these into fluffy Japanese souffle pancakes. Make them much thicker an" />
+    </Frame>
+
+    > Change the weather to an approaching thunderstorm. Dark dramatic storm clouds rolling over the mountains. Lightning bolt striking one of the peaks in the distance. The lake surface is choppy with small waves. Wind bending the trees. The light is eerie and dramatic with a break in the clouds letting ...
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc222/jcpgLgFk3hbrWS_3N32km_89ced5799c884b7c9ba80d19a4e89229.png" alt="Generated image: Change the weather to an approaching thunderstorm. Dark dramatic storm clouds ro" />
+    </Frame>
+
+    ### Input Schema
+
+    <ParamField body="prompt" type="string" required>
+      The text prompt used to edit the image
+    </ParamField>
+
+    <ParamField body="image_size" type="ImageSize | Enum" default="auto_2K">
+      The size of the generated image. Total pixels must be between 2560x1440 and 3072x3072. In case the image size does not fall within these parameters, the image size will be adjusted to by scaling. Default value: `auto_2K`
+
+      Possible values: `square_hd`, `square`, `portrait_4_3`, `portrait_16_9`, `landscape_4_3`, `landscape_16_9`, `auto_2K`, `auto_3K`
+    </ParamField>
+
+    <ParamField body="num_images" type="integer" default="1">
+      Number of separate model generations to be run with the prompt. Default value: `1`
+
+      Range: `1` to `6`
+    </ParamField>
+
+    <ParamField body="max_images" type="integer" default="1">
+      If set to a number greater than one, enables multi-image generation. The model will potentially return up to `max_images` images every generation, and in total, `num_images` generations will be carried out. In total, the number of images generated will be between `num_images` and `max_images*num_images`. Default value: `1`
+
+      Range: `1` to `6`
+    </ParamField>
+
+    <ParamField body="sync_mode" type="boolean" default="false">
+      If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+    </ParamField>
+
+    <ParamField body="enable_safety_checker" type="boolean" default="true">
+      If set to true, the safety checker will be enabled. Default value: `true`
+    </ParamField>
+
+    <ParamField body="image_urls" type="list<string>" required>
+      List of URLs of input images for editing. Presently, up to 10 image inputs are allowed. If over 10 images are sent, only the last 10 will be used.
+    </ParamField>
+
+    ### Output Schema
+
+    <ParamField body="images" type="list<Image>" required>
+      Generated images
+    </ParamField>
+
+    <ParamField body="seed" type="integer" required>
+      Seed used for generation.
+    </ParamField>
+
+    ### Input Example
+
+    ```json theme={null}
+    {
+      "prompt": "Replace the product in Figure 1 with that in Figure 2. Seamlessly render logo in Figure 3 into the product design, in frosted glass texture. Remove any extra text in Figure 1, and design a catchy tagline for the perfume.",
+      "image_size": "auto_2K",
+      "num_images": 1,
+      "max_images": 1,
+      "sync_mode": false,
+      "enable_safety_checker": true,
+      "image_urls": [
+        "https://v3b.fal.media/files/b/0a8f9936/KOsb_qPB_W0ZJ0Ee2OsnU_586e2892841d46f09049ee7199b303d3.png",
+        "https://v3b.fal.media/files/b/0a8f994e/JroWTogO6jOTFk9b6B3XM_591ca38cef2f44bbba2843cbf80fb1b2.png",
+        "https://v3b.fal.media/files/b/0a8f9960/Q6pzwXAiFaFPOpSScoE-D_0eca5db19e5242739f127efe49b38922.png"
+      ]
+    }
+    ```
+
+    ### Output Example
+
+    ```json theme={null}
+    {
+      "images": [
+        {
+          "url": "https://v3b.fal.media/files/b/0a8fbf56/wu9vcxO3xO6lkHv5zdiIs_7aa8564f6e4f4cc795ecb8e923deb2fb.png"
+        }
+      ],
+      "seed": 42
+    }
+    ```
+  </Tab>
+
+  <Tab title="Text To Image">
+    **Endpoint:** `POST https://fal.run/fal-ai/bytedance/seedream/v5/lite/text-to-image`
+    **Endpoint ID:** `fal-ai/bytedance/seedream/v5/lite/text-to-image`
+
+    <Card title="Try it in the Playground" icon="play" href="https://fal.ai/models/fal-ai/bytedance/seedream/v5/lite/text-to-image/playground">
+      Run this model interactively with your own prompts.
+    </Card>
+
+    ### Quick Start
+
+    <CodeGroup>
+      ```python title="Python" theme={null}
+      import fal_client
+
+      def on_queue_update(update):
+          if isinstance(update, fal_client.InProgress):
+              for log in update.logs:
+                 print(log["message"])
+
+      result = fal_client.subscribe(
+          "fal-ai/bytedance/seedream/v5/lite/text-to-image",
+          arguments={
+              "prompt": "Realistic DSLR photograph of anthropomorphic Penkingese dog enjoying a bowl of ramen on the Great Wall of China with the words \"Seedream 5.0 Lite available on fal\" visible at the top."
+          },
+          with_logs=True,
+          on_queue_update=on_queue_update,
+      )
+      print(result)
+      ```
+
+      ```javascript title="JavaScript" theme={null}
+      import { fal } from "@fal-ai/client";
+
+      const result = await fal.subscribe("fal-ai/bytedance/seedream/v5/lite/text-to-image", {
+        input: {
+            prompt: "Realistic DSLR photograph of anthropomorphic Penkingese dog enjoying a bowl of ramen on the Great Wall of China with the words \"Seedream 5.0 Lite available on fal\" visible at the top."
+          },
+        logs: true,
+        onQueueUpdate: (update) => {
+          if (update.status === "IN_PROGRESS") {
+            update.logs.map((log) => log.message).forEach(console.log);
+          }
+        },
+      });
+      console.log(result.data);
+      console.log(result.requestId);
+      ```
+
+      ```bash title="cURL" theme={null}
+      curl --request POST \
+        --url https://fal.run/fal-ai/bytedance/seedream/v5/lite/text-to-image \
+        --header "Authorization: Key $FAL_KEY" \
+        --header "Content-Type: application/json" \
+        --data '{
+        "prompt": "Realistic DSLR photograph of anthropomorphic Penkingese dog enjoying a bowl of ramen on the Great Wall of China with the words \"Seedream 5.0 Lite available on fal\" visible at the top."
+      }'
+      ```
+    </CodeGroup>
+
+    ## Examples
+
+    > A crumbling medieval stone castle floating on a massive chunk of earth above the clouds, thick roots dangling from the bottom, waterfalls cascading off the edges into the mist below, sunset sky painted in amber and violet, a flock of birds circling one tower, cinematic matte painting style, epic fan...
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc193/EKCKuHaYvSdxTaaD4lC0R_b0d7ebf49f1549e69be167d6c84b2070.png" alt="Generated image: A crumbling medieval stone castle floating on a massive chunk of earth above the" />
+    </Frame>
+
+    > A cozy attic reading nook on a rainy afternoon, warm watercolor illustration style. An overstuffed armchair with a patchwork quilt draped over it, a steaming mug of tea on a stack of books, a cat curled up on the windowsill watching rain streak down the glass. Soft warm lamplight, muted earth tones ...
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc193/Hisi7JfhJPercCx4ELfkd_f6878a536b4d4ad48421cdb4049851df.png" alt="Generated image: A cozy attic reading nook on a rainy afternoon, warm watercolor illustration sty" />
+    </Frame>
+
+    > On the left side of a small round marble cafe table, a man in a rust-colored linen shirt leaning forward with his chin on his hand. On the right side, a woman in an oversized cream knit sweater laughing with her head tilted back. Two steaming cappuccinos between them, a croissant on a plate. Warm Pa...
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc18e/8nwm9eNsIdO_pcJhyNc1P_40662ec4209a4dcf9601544a1e776465.png" alt="Generated image: On the left side of a small round marble cafe table, a man in a rust-colored lin" />
+    </Frame>
+
+    ### Input Schema
+
+    <ParamField body="prompt" type="string" required>
+      The text prompt used to generate the image
+    </ParamField>
+
+    <ParamField body="image_size" type="ImageSize | Enum" default="auto_2K">
+      The size of the generated image. Total pixels must be between 2560x1440 and 3072x3072. In case the image size does not fall within these parameters, the image size will be adjusted to by scaling. Default value: `auto_2K`
+
+      Possible values: `square_hd`, `square`, `portrait_4_3`, `portrait_16_9`, `landscape_4_3`, `landscape_16_9`, `auto_2K`, `auto_3K`
+    </ParamField>
+
+    <ParamField body="num_images" type="integer" default="1">
+      Number of separate model generations to be run with the prompt. Default value: `1`
+
+      Range: `1` to `6`
+    </ParamField>
+
+    <ParamField body="max_images" type="integer" default="1">
+      If set to a number greater than one, enables multi-image generation. The model will potentially return up to `max_images` images every generation, and in total, `num_images` generations will be carried out. In total, the number of images generated will be between `num_images` and `max_images*num_images`. Default value: `1`
+
+      Range: `1` to `6`
+    </ParamField>
+
+    <ParamField body="sync_mode" type="boolean" default="false">
+      If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+    </ParamField>
+
+    <ParamField body="enable_safety_checker" type="boolean" default="true">
+      If set to true, the safety checker will be enabled. Default value: `true`
+    </ParamField>
+
+    ### Output Schema
+
+    <ParamField body="images" type="list<Image>" required>
+      Generated images
+    </ParamField>
+
+    <ParamField body="seed" type="integer" required>
+      Seed used for generation.
+    </ParamField>
+
+    ### Input Example
+
+    ```json theme={null}
+    {
+      "prompt": "Realistic DSLR photograph of anthropomorphic Penkingese dog enjoying a bowl of ramen on the Great Wall of China with the words \"Seedream 5.0 Lite available on fal\" visible at the top.",
+      "image_size": "auto_2K",
+      "num_images": 1,
+      "max_images": 1,
+      "sync_mode": false,
+      "enable_safety_checker": true
+    }
+    ```
+
+    ### Output Example
+
+    ```json theme={null}
+    {
+      "images": [
+        {
+          "url": "https://v3b.fal.media/files/b/0a8fbf48/fv693UaOADKqnujJRZN90_4518fc5e1fed4fb29963b22a8cc3d5a6.png"
+        }
+      ],
+      "seed": 42
+    }
+    ```
+  </Tab>
+</Tabs>
+
+ByteDance's Seedream 5.0 Lite delivers fast, intelligent and high quality image editing suitable for creative advertising and real-world usecases. It can process up to 10 reference images simultaneously for complex multi-source compositions.
+
+**Built for:** Product mockup generation | Marketing asset creation | Creative iteration workflows
+
+***
+
+**What this means for you:**
+
+* **High-resolution output:** Generate images up to 3072x3072 pixels with flexible aspect ratios.
+* **Multi-image generation:** Request up to 6 separate generations per API call, with the option to generate multiple variations per generation using `max_images`
+* **Safety integration:** Built-in content filtering enabled by default, with the option to disable for controlled environments
+
+***
+
+| Metric                   | Result          | Context                                                             |
+| :----------------------- | :-------------- | :------------------------------------------------------------------ |
+| **Cost per Image**       | \$0.035         | Cheaper than Nano Banana and Seedream 4.5                           |
+| **Max Resolution**       | 9MP (3072x3072) | Total pixel count between 3.7MP and 9.43MP supported                |
+| **Batch Capability**     | 1-6 images      | Per generation, with multi-generation support via `max_images`      |
+| **Max Reference Images** | 10 images       | Multi-source composition capability (last 10 used if more provided) |
+| **Output Format**        | PNG via URL     | Async by default, sync mode available for data URI returns          |
+
+***
+
+## Technical Specifications
+
+| Spec                 | Details                                             |
+| :------------------- | :-------------------------------------------------- |
+| **Architecture**     | Seedream 5.0 Lite                                   |
+| **Input Formats**    | Text prompts with detailed natural language support |
+| **Output Formats**   | PNG images delivered via HTTPS URL or data URI      |
+| **Resolution Range** | 2560x1440 to 3072x3072 total pixels                 |
+| **License**          | Commercial use permitted under partner agreement    |
+
+## Related
+
+* [Bytedance](/docs/model-api-reference/image-generation-api/bytedance) — Image Generation
+
+## Limitations
+
+* `image_size` restricted to: `square_hd`, `square`, `portrait_4_3`, `portrait_16_9`, `landscape_4_3`, `landscape_16_9`, `auto_2K`, `auto_3K`
+* `num_images` range: 1 to 6
+* `max_images` range: 1 to 6
+* Content moderation via safety checker
+
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://fal.ai/docs/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Bytedance Seedream V5 Lite API
+
+> API reference for Bytedance Seedream V5 Lite. Image editing endpoint for the fast Lite version of Seedream 5.0, supporting high quality intelligent image editing with multiple inputs.
+
+<Tabs>
+  <Tab title="Edit">
+    **Endpoint:** `POST https://fal.run/fal-ai/bytedance/seedream/v5/lite/edit`
+    **Endpoint ID:** `fal-ai/bytedance/seedream/v5/lite/edit`
+
+    <Card title="Try it in the Playground" icon="play" href="https://fal.ai/models/fal-ai/bytedance/seedream/v5/lite/edit/playground">
+      Run this model interactively with your own prompts.
+    </Card>
+
+    ### Quick Start
+
+    <CodeGroup>
+      ```python title="Python" theme={null}
+      import fal_client
+
+      def on_queue_update(update):
+          if isinstance(update, fal_client.InProgress):
+              for log in update.logs:
+                 print(log["message"])
+
+      result = fal_client.subscribe(
+          "fal-ai/bytedance/seedream/v5/lite/edit",
+          arguments={
+              "prompt": "Replace the product in Figure 1 with that in Figure 2. Seamlessly render logo in Figure 3 into the product design, in frosted glass texture. Remove any extra text in Figure 1, and design a catchy tagline for the perfume.",
+              "image_urls": [
+                  "https://v3b.fal.media/files/b/0a8f9936/KOsb_qPB_W0ZJ0Ee2OsnU_586e2892841d46f09049ee7199b303d3.png",
+                  "https://v3b.fal.media/files/b/0a8f994e/JroWTogO6jOTFk9b6B3XM_591ca38cef2f44bbba2843cbf80fb1b2.png",
+                  "https://v3b.fal.media/files/b/0a8f9960/Q6pzwXAiFaFPOpSScoE-D_0eca5db19e5242739f127efe49b38922.png"
+              ]
+          },
+          with_logs=True,
+          on_queue_update=on_queue_update,
+      )
+      print(result)
+      ```
+
+      ```javascript title="JavaScript" theme={null}
+      import { fal } from "@fal-ai/client";
+
+      const result = await fal.subscribe("fal-ai/bytedance/seedream/v5/lite/edit", {
+        input: {
+            prompt: "Replace the product in Figure 1 with that in Figure 2. Seamlessly render logo in Figure 3 into the product design, in frosted glass texture. Remove any extra text in Figure 1, and design a catchy tagline for the perfume.",
+            image_urls: [
+              "https://v3b.fal.media/files/b/0a8f9936/KOsb_qPB_W0ZJ0Ee2OsnU_586e2892841d46f09049ee7199b303d3.png",
+              "https://v3b.fal.media/files/b/0a8f994e/JroWTogO6jOTFk9b6B3XM_591ca38cef2f44bbba2843cbf80fb1b2.png",
+              "https://v3b.fal.media/files/b/0a8f9960/Q6pzwXAiFaFPOpSScoE-D_0eca5db19e5242739f127efe49b38922.png"
+            ]
+          },
+        logs: true,
+        onQueueUpdate: (update) => {
+          if (update.status === "IN_PROGRESS") {
+            update.logs.map((log) => log.message).forEach(console.log);
+          }
+        },
+      });
+      console.log(result.data);
+      console.log(result.requestId);
+      ```
+
+      ```bash title="cURL" theme={null}
+      curl --request POST \
+        --url https://fal.run/fal-ai/bytedance/seedream/v5/lite/edit \
+        --header "Authorization: Key $FAL_KEY" \
+        --header "Content-Type: application/json" \
+        --data '{
+        "prompt": "Replace the product in Figure 1 with that in Figure 2. Seamlessly render logo in Figure 3 into the product design, in frosted glass texture. Remove any extra text in Figure 1, and design a catchy tagline for the perfume.",
+        "image_urls": [
+          "https://v3b.fal.media/files/b/0a8f9936/KOsb_qPB_W0ZJ0Ee2OsnU_586e2892841d46f09049ee7199b303d3.png",
+          "https://v3b.fal.media/files/b/0a8f994e/JroWTogO6jOTFk9b6B3XM_591ca38cef2f44bbba2843cbf80fb1b2.png",
+          "https://v3b.fal.media/files/b/0a8f9960/Q6pzwXAiFaFPOpSScoE-D_0eca5db19e5242739f127efe49b38922.png"
+        ]
+      }'
+      ```
+    </CodeGroup>
+
+    ## Examples
+
+    > Change the season to winter. Cover everything in fresh white snow. The trees should be bare with snow on branches. The fallen leaves are replaced by snow. Overcast grey sky. The red car has a thin layer of snow on the hood and roof. Tire tracks in the fresh snow on the road.
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc1a0/MX84wRTkjQh3JwBRTnvwj_5f3fd60da05144579bd30ada3997da10.png" alt="Generated image: Change the season to winter. Cover everything in fresh white snow. The trees sho" />
+    </Frame>
+
+    > Transform these into fluffy Japanese souffle pancakes. Make them much thicker and jigglier looking, tall and wobbly. Add a scoop of vanilla ice cream on top with a drizzle of honey. A small ceramic cup of matcha on the side. Change the setting to a cute Japanese cafe table with a checkered placemat....
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc22e/yYBznQsdzYgLDcFlhVOMQ_152dac218a2549dda8c4b82c0b256718.png" alt="Generated image: Transform these into fluffy Japanese souffle pancakes. Make them much thicker an" />
+    </Frame>
+
+    > Change the weather to an approaching thunderstorm. Dark dramatic storm clouds rolling over the mountains. Lightning bolt striking one of the peaks in the distance. The lake surface is choppy with small waves. Wind bending the trees. The light is eerie and dramatic with a break in the clouds letting ...
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc222/jcpgLgFk3hbrWS_3N32km_89ced5799c884b7c9ba80d19a4e89229.png" alt="Generated image: Change the weather to an approaching thunderstorm. Dark dramatic storm clouds ro" />
+    </Frame>
+
+    ### Input Schema
+
+    <ParamField body="prompt" type="string" required>
+      The text prompt used to edit the image
+    </ParamField>
+
+    <ParamField body="image_size" type="ImageSize | Enum" default="auto_2K">
+      The size of the generated image. Total pixels must be between 2560x1440 and 3072x3072. In case the image size does not fall within these parameters, the image size will be adjusted to by scaling. Default value: `auto_2K`
+
+      Possible values: `square_hd`, `square`, `portrait_4_3`, `portrait_16_9`, `landscape_4_3`, `landscape_16_9`, `auto_2K`, `auto_3K`
+    </ParamField>
+
+    <ParamField body="num_images" type="integer" default="1">
+      Number of separate model generations to be run with the prompt. Default value: `1`
+
+      Range: `1` to `6`
+    </ParamField>
+
+    <ParamField body="max_images" type="integer" default="1">
+      If set to a number greater than one, enables multi-image generation. The model will potentially return up to `max_images` images every generation, and in total, `num_images` generations will be carried out. In total, the number of images generated will be between `num_images` and `max_images*num_images`. Default value: `1`
+
+      Range: `1` to `6`
+    </ParamField>
+
+    <ParamField body="sync_mode" type="boolean" default="false">
+      If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+    </ParamField>
+
+    <ParamField body="enable_safety_checker" type="boolean" default="true">
+      If set to true, the safety checker will be enabled. Default value: `true`
+    </ParamField>
+
+    <ParamField body="image_urls" type="list<string>" required>
+      List of URLs of input images for editing. Presently, up to 10 image inputs are allowed. If over 10 images are sent, only the last 10 will be used.
+    </ParamField>
+
+    ### Output Schema
+
+    <ParamField body="images" type="list<Image>" required>
+      Generated images
+    </ParamField>
+
+    <ParamField body="seed" type="integer" required>
+      Seed used for generation.
+    </ParamField>
+
+    ### Input Example
+
+    ```json theme={null}
+    {
+      "prompt": "Replace the product in Figure 1 with that in Figure 2. Seamlessly render logo in Figure 3 into the product design, in frosted glass texture. Remove any extra text in Figure 1, and design a catchy tagline for the perfume.",
+      "image_size": "auto_2K",
+      "num_images": 1,
+      "max_images": 1,
+      "sync_mode": false,
+      "enable_safety_checker": true,
+      "image_urls": [
+        "https://v3b.fal.media/files/b/0a8f9936/KOsb_qPB_W0ZJ0Ee2OsnU_586e2892841d46f09049ee7199b303d3.png",
+        "https://v3b.fal.media/files/b/0a8f994e/JroWTogO6jOTFk9b6B3XM_591ca38cef2f44bbba2843cbf80fb1b2.png",
+        "https://v3b.fal.media/files/b/0a8f9960/Q6pzwXAiFaFPOpSScoE-D_0eca5db19e5242739f127efe49b38922.png"
+      ]
+    }
+    ```
+
+    ### Output Example
+
+    ```json theme={null}
+    {
+      "images": [
+        {
+          "url": "https://v3b.fal.media/files/b/0a8fbf56/wu9vcxO3xO6lkHv5zdiIs_7aa8564f6e4f4cc795ecb8e923deb2fb.png"
+        }
+      ],
+      "seed": 42
+    }
+    ```
+  </Tab>
+
+  <Tab title="Text To Image">
+    **Endpoint:** `POST https://fal.run/fal-ai/bytedance/seedream/v5/lite/text-to-image`
+    **Endpoint ID:** `fal-ai/bytedance/seedream/v5/lite/text-to-image`
+
+    <Card title="Try it in the Playground" icon="play" href="https://fal.ai/models/fal-ai/bytedance/seedream/v5/lite/text-to-image/playground">
+      Run this model interactively with your own prompts.
+    </Card>
+
+    ### Quick Start
+
+    <CodeGroup>
+      ```python title="Python" theme={null}
+      import fal_client
+
+      def on_queue_update(update):
+          if isinstance(update, fal_client.InProgress):
+              for log in update.logs:
+                 print(log["message"])
+
+      result = fal_client.subscribe(
+          "fal-ai/bytedance/seedream/v5/lite/text-to-image",
+          arguments={
+              "prompt": "Realistic DSLR photograph of anthropomorphic Penkingese dog enjoying a bowl of ramen on the Great Wall of China with the words \"Seedream 5.0 Lite available on fal\" visible at the top."
+          },
+          with_logs=True,
+          on_queue_update=on_queue_update,
+      )
+      print(result)
+      ```
+
+      ```javascript title="JavaScript" theme={null}
+      import { fal } from "@fal-ai/client";
+
+      const result = await fal.subscribe("fal-ai/bytedance/seedream/v5/lite/text-to-image", {
+        input: {
+            prompt: "Realistic DSLR photograph of anthropomorphic Penkingese dog enjoying a bowl of ramen on the Great Wall of China with the words \"Seedream 5.0 Lite available on fal\" visible at the top."
+          },
+        logs: true,
+        onQueueUpdate: (update) => {
+          if (update.status === "IN_PROGRESS") {
+            update.logs.map((log) => log.message).forEach(console.log);
+          }
+        },
+      });
+      console.log(result.data);
+      console.log(result.requestId);
+      ```
+
+      ```bash title="cURL" theme={null}
+      curl --request POST \
+        --url https://fal.run/fal-ai/bytedance/seedream/v5/lite/text-to-image \
+        --header "Authorization: Key $FAL_KEY" \
+        --header "Content-Type: application/json" \
+        --data '{
+        "prompt": "Realistic DSLR photograph of anthropomorphic Penkingese dog enjoying a bowl of ramen on the Great Wall of China with the words \"Seedream 5.0 Lite available on fal\" visible at the top."
+      }'
+      ```
+    </CodeGroup>
+
+    ## Examples
+
+    > A crumbling medieval stone castle floating on a massive chunk of earth above the clouds, thick roots dangling from the bottom, waterfalls cascading off the edges into the mist below, sunset sky painted in amber and violet, a flock of birds circling one tower, cinematic matte painting style, epic fan...
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc193/EKCKuHaYvSdxTaaD4lC0R_b0d7ebf49f1549e69be167d6c84b2070.png" alt="Generated image: A crumbling medieval stone castle floating on a massive chunk of earth above the" />
+    </Frame>
+
+    > A cozy attic reading nook on a rainy afternoon, warm watercolor illustration style. An overstuffed armchair with a patchwork quilt draped over it, a steaming mug of tea on a stack of books, a cat curled up on the windowsill watching rain streak down the glass. Soft warm lamplight, muted earth tones ...
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc193/Hisi7JfhJPercCx4ELfkd_f6878a536b4d4ad48421cdb4049851df.png" alt="Generated image: A cozy attic reading nook on a rainy afternoon, warm watercolor illustration sty" />
+    </Frame>
+
+    > On the left side of a small round marble cafe table, a man in a rust-colored linen shirt leaning forward with his chin on his hand. On the right side, a woman in an oversized cream knit sweater laughing with her head tilted back. Two steaming cappuccinos between them, a croissant on a plate. Warm Pa...
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc18e/8nwm9eNsIdO_pcJhyNc1P_40662ec4209a4dcf9601544a1e776465.png" alt="Generated image: On the left side of a small round marble cafe table, a man in a rust-colored lin" />
+    </Frame>
+
+    ### Input Schema
+
+    <ParamField body="prompt" type="string" required>
+      The text prompt used to generate the image
+    </ParamField>
+
+    <ParamField body="image_size" type="ImageSize | Enum" default="auto_2K">
+      The size of the generated image. Total pixels must be between 2560x1440 and 3072x3072. In case the image size does not fall within these parameters, the image size will be adjusted to by scaling. Default value: `auto_2K`
+
+      Possible values: `square_hd`, `square`, `portrait_4_3`, `portrait_16_9`, `landscape_4_3`, `landscape_16_9`, `auto_2K`, `auto_3K`
+    </ParamField>
+
+    <ParamField body="num_images" type="integer" default="1">
+      Number of separate model generations to be run with the prompt. Default value: `1`
+
+      Range: `1` to `6`
+    </ParamField>
+
+    <ParamField body="max_images" type="integer" default="1">
+      If set to a number greater than one, enables multi-image generation. The model will potentially return up to `max_images` images every generation, and in total, `num_images` generations will be carried out. In total, the number of images generated will be between `num_images` and `max_images*num_images`. Default value: `1`
+
+      Range: `1` to `6`
+    </ParamField>
+
+    <ParamField body="sync_mode" type="boolean" default="false">
+      If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+    </ParamField>
+
+    <ParamField body="enable_safety_checker" type="boolean" default="true">
+      If set to true, the safety checker will be enabled. Default value: `true`
+    </ParamField>
+
+    ### Output Schema
+
+    <ParamField body="images" type="list<Image>" required>
+      Generated images
+    </ParamField>
+
+    <ParamField body="seed" type="integer" required>
+      Seed used for generation.
+    </ParamField>
+
+    ### Input Example
+
+    ```json theme={null}
+    {
+      "prompt": "Realistic DSLR photograph of anthropomorphic Penkingese dog enjoying a bowl of ramen on the Great Wall of China with the words \"Seedream 5.0 Lite available on fal\" visible at the top.",
+      "image_size": "auto_2K",
+      "num_images": 1,
+      "max_images": 1,
+      "sync_mode": false,
+      "enable_safety_checker": true
+    }
+    ```
+
+    ### Output Example
+
+    ```json theme={null}
+    {
+      "images": [
+        {
+          "url": "https://v3b.fal.media/files/b/0a8fbf48/fv693UaOADKqnujJRZN90_4518fc5e1fed4fb29963b22a8cc3d5a6.png"
+        }
+      ],
+      "seed": 42
+    }
+    ```
+  </Tab>
+</Tabs>
+
+ByteDance's Seedream 5.0 Lite delivers fast, intelligent and high quality image editing suitable for creative advertising and real-world usecases. It can process up to 10 reference images simultaneously for complex multi-source compositions.
+
+**Built for:** Product mockup generation | Marketing asset creation | Creative iteration workflows
+
+***
+
+**What this means for you:**
+
+* **High-resolution output:** Generate images up to 3072x3072 pixels with flexible aspect ratios.
+* **Multi-image generation:** Request up to 6 separate generations per API call, with the option to generate multiple variations per generation using `max_images`
+* **Safety integration:** Built-in content filtering enabled by default, with the option to disable for controlled environments
+
+***
+
+| Metric                   | Result          | Context                                                             |
+| :----------------------- | :-------------- | :------------------------------------------------------------------ |
+| **Cost per Image**       | \$0.035         | Cheaper than Nano Banana and Seedream 4.5                           |
+| **Max Resolution**       | 9MP (3072x3072) | Total pixel count between 3.7MP and 9.43MP supported                |
+| **Batch Capability**     | 1-6 images      | Per generation, with multi-generation support via `max_images`      |
+| **Max Reference Images** | 10 images       | Multi-source composition capability (last 10 used if more provided) |
+| **Output Format**        | PNG via URL     | Async by default, sync mode available for data URI returns          |
+
+***
+
+## Technical Specifications
+
+| Spec                 | Details                                             |
+| :------------------- | :-------------------------------------------------- |
+| **Architecture**     | Seedream 5.0 Lite                                   |
+| **Input Formats**    | Text prompts with detailed natural language support |
+| **Output Formats**   | PNG images delivered via HTTPS URL or data URI      |
+| **Resolution Range** | 2560x1440 to 3072x3072 total pixels                 |
+| **License**          | Commercial use permitted under partner agreement    |
+
+## Related
+
+* [Bytedance](/docs/model-api-reference/image-generation-api/bytedance) — Image Generation
+
+## Limitations
+
+* `image_size` restricted to: `square_hd`, `square`, `portrait_4_3`, `portrait_16_9`, `landscape_4_3`, `landscape_16_9`, `auto_2K`, `auto_3K`
+* `num_images` range: 1 to 6
+* `max_images` range: 1 to 6
+* Content moderation via safety checker
+> ## Documentation Index
+> Fetch the complete documentation index at: https://fal.ai/docs/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Bytedance Seedream V5 Lite API
+
+> API reference for Bytedance Seedream V5 Lite. Image editing endpoint for the fast Lite version of Seedream 5.0, supporting high quality intelligent image editing with multiple inputs.
+
+<Tabs>
+  <Tab title="Edit">
+    **Endpoint:** `POST https://fal.run/fal-ai/bytedance/seedream/v5/lite/edit`
+    **Endpoint ID:** `fal-ai/bytedance/seedream/v5/lite/edit`
+
+    <Card title="Try it in the Playground" icon="play" href="https://fal.ai/models/fal-ai/bytedance/seedream/v5/lite/edit/playground">
+      Run this model interactively with your own prompts.
+    </Card>
+
+    ### Quick Start
+
+    <CodeGroup>
+      ```python title="Python" theme={null}
+      import fal_client
+
+      def on_queue_update(update):
+          if isinstance(update, fal_client.InProgress):
+              for log in update.logs:
+                 print(log["message"])
+
+      result = fal_client.subscribe(
+          "fal-ai/bytedance/seedream/v5/lite/edit",
+          arguments={
+              "prompt": "Replace the product in Figure 1 with that in Figure 2. Seamlessly render logo in Figure 3 into the product design, in frosted glass texture. Remove any extra text in Figure 1, and design a catchy tagline for the perfume.",
+              "image_urls": [
+                  "https://v3b.fal.media/files/b/0a8f9936/KOsb_qPB_W0ZJ0Ee2OsnU_586e2892841d46f09049ee7199b303d3.png",
+                  "https://v3b.fal.media/files/b/0a8f994e/JroWTogO6jOTFk9b6B3XM_591ca38cef2f44bbba2843cbf80fb1b2.png",
+                  "https://v3b.fal.media/files/b/0a8f9960/Q6pzwXAiFaFPOpSScoE-D_0eca5db19e5242739f127efe49b38922.png"
+              ]
+          },
+          with_logs=True,
+          on_queue_update=on_queue_update,
+      )
+      print(result)
+      ```
+
+      ```javascript title="JavaScript" theme={null}
+      import { fal } from "@fal-ai/client";
+
+      const result = await fal.subscribe("fal-ai/bytedance/seedream/v5/lite/edit", {
+        input: {
+            prompt: "Replace the product in Figure 1 with that in Figure 2. Seamlessly render logo in Figure 3 into the product design, in frosted glass texture. Remove any extra text in Figure 1, and design a catchy tagline for the perfume.",
+            image_urls: [
+              "https://v3b.fal.media/files/b/0a8f9936/KOsb_qPB_W0ZJ0Ee2OsnU_586e2892841d46f09049ee7199b303d3.png",
+              "https://v3b.fal.media/files/b/0a8f994e/JroWTogO6jOTFk9b6B3XM_591ca38cef2f44bbba2843cbf80fb1b2.png",
+              "https://v3b.fal.media/files/b/0a8f9960/Q6pzwXAiFaFPOpSScoE-D_0eca5db19e5242739f127efe49b38922.png"
+            ]
+          },
+        logs: true,
+        onQueueUpdate: (update) => {
+          if (update.status === "IN_PROGRESS") {
+            update.logs.map((log) => log.message).forEach(console.log);
+          }
+        },
+      });
+      console.log(result.data);
+      console.log(result.requestId);
+      ```
+
+      ```bash title="cURL" theme={null}
+      curl --request POST \
+        --url https://fal.run/fal-ai/bytedance/seedream/v5/lite/edit \
+        --header "Authorization: Key $FAL_KEY" \
+        --header "Content-Type: application/json" \
+        --data '{
+        "prompt": "Replace the product in Figure 1 with that in Figure 2. Seamlessly render logo in Figure 3 into the product design, in frosted glass texture. Remove any extra text in Figure 1, and design a catchy tagline for the perfume.",
+        "image_urls": [
+          "https://v3b.fal.media/files/b/0a8f9936/KOsb_qPB_W0ZJ0Ee2OsnU_586e2892841d46f09049ee7199b303d3.png",
+          "https://v3b.fal.media/files/b/0a8f994e/JroWTogO6jOTFk9b6B3XM_591ca38cef2f44bbba2843cbf80fb1b2.png",
+          "https://v3b.fal.media/files/b/0a8f9960/Q6pzwXAiFaFPOpSScoE-D_0eca5db19e5242739f127efe49b38922.png"
+        ]
+      }'
+      ```
+    </CodeGroup>
+
+    ## Examples
+
+    > Change the season to winter. Cover everything in fresh white snow. The trees should be bare with snow on branches. The fallen leaves are replaced by snow. Overcast grey sky. The red car has a thin layer of snow on the hood and roof. Tire tracks in the fresh snow on the road.
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc1a0/MX84wRTkjQh3JwBRTnvwj_5f3fd60da05144579bd30ada3997da10.png" alt="Generated image: Change the season to winter. Cover everything in fresh white snow. The trees sho" />
+    </Frame>
+
+    > Transform these into fluffy Japanese souffle pancakes. Make them much thicker and jigglier looking, tall and wobbly. Add a scoop of vanilla ice cream on top with a drizzle of honey. A small ceramic cup of matcha on the side. Change the setting to a cute Japanese cafe table with a checkered placemat....
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc22e/yYBznQsdzYgLDcFlhVOMQ_152dac218a2549dda8c4b82c0b256718.png" alt="Generated image: Transform these into fluffy Japanese souffle pancakes. Make them much thicker an" />
+    </Frame>
+
+    > Change the weather to an approaching thunderstorm. Dark dramatic storm clouds rolling over the mountains. Lightning bolt striking one of the peaks in the distance. The lake surface is choppy with small waves. Wind bending the trees. The light is eerie and dramatic with a break in the clouds letting ...
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc222/jcpgLgFk3hbrWS_3N32km_89ced5799c884b7c9ba80d19a4e89229.png" alt="Generated image: Change the weather to an approaching thunderstorm. Dark dramatic storm clouds ro" />
+    </Frame>
+
+    ### Input Schema
+
+    <ParamField body="prompt" type="string" required>
+      The text prompt used to edit the image
+    </ParamField>
+
+    <ParamField body="image_size" type="ImageSize | Enum" default="auto_2K">
+      The size of the generated image. Total pixels must be between 2560x1440 and 3072x3072. In case the image size does not fall within these parameters, the image size will be adjusted to by scaling. Default value: `auto_2K`
+
+      Possible values: `square_hd`, `square`, `portrait_4_3`, `portrait_16_9`, `landscape_4_3`, `landscape_16_9`, `auto_2K`, `auto_3K`
+    </ParamField>
+
+    <ParamField body="num_images" type="integer" default="1">
+      Number of separate model generations to be run with the prompt. Default value: `1`
+
+      Range: `1` to `6`
+    </ParamField>
+
+    <ParamField body="max_images" type="integer" default="1">
+      If set to a number greater than one, enables multi-image generation. The model will potentially return up to `max_images` images every generation, and in total, `num_images` generations will be carried out. In total, the number of images generated will be between `num_images` and `max_images*num_images`. Default value: `1`
+
+      Range: `1` to `6`
+    </ParamField>
+
+    <ParamField body="sync_mode" type="boolean" default="false">
+      If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+    </ParamField>
+
+    <ParamField body="enable_safety_checker" type="boolean" default="true">
+      If set to true, the safety checker will be enabled. Default value: `true`
+    </ParamField>
+
+    <ParamField body="image_urls" type="list<string>" required>
+      List of URLs of input images for editing. Presently, up to 10 image inputs are allowed. If over 10 images are sent, only the last 10 will be used.
+    </ParamField>
+
+    ### Output Schema
+
+    <ParamField body="images" type="list<Image>" required>
+      Generated images
+    </ParamField>
+
+    <ParamField body="seed" type="integer" required>
+      Seed used for generation.
+    </ParamField>
+
+    ### Input Example
+
+    ```json theme={null}
+    {
+      "prompt": "Replace the product in Figure 1 with that in Figure 2. Seamlessly render logo in Figure 3 into the product design, in frosted glass texture. Remove any extra text in Figure 1, and design a catchy tagline for the perfume.",
+      "image_size": "auto_2K",
+      "num_images": 1,
+      "max_images": 1,
+      "sync_mode": false,
+      "enable_safety_checker": true,
+      "image_urls": [
+        "https://v3b.fal.media/files/b/0a8f9936/KOsb_qPB_W0ZJ0Ee2OsnU_586e2892841d46f09049ee7199b303d3.png",
+        "https://v3b.fal.media/files/b/0a8f994e/JroWTogO6jOTFk9b6B3XM_591ca38cef2f44bbba2843cbf80fb1b2.png",
+        "https://v3b.fal.media/files/b/0a8f9960/Q6pzwXAiFaFPOpSScoE-D_0eca5db19e5242739f127efe49b38922.png"
+      ]
+    }
+    ```
+
+    ### Output Example
+
+    ```json theme={null}
+    {
+      "images": [
+        {
+          "url": "https://v3b.fal.media/files/b/0a8fbf56/wu9vcxO3xO6lkHv5zdiIs_7aa8564f6e4f4cc795ecb8e923deb2fb.png"
+        }
+      ],
+      "seed": 42
+    }
+    ```
+  </Tab>
+
+  <Tab title="Text To Image">
+    **Endpoint:** `POST https://fal.run/fal-ai/bytedance/seedream/v5/lite/text-to-image`
+    **Endpoint ID:** `fal-ai/bytedance/seedream/v5/lite/text-to-image`
+
+    <Card title="Try it in the Playground" icon="play" href="https://fal.ai/models/fal-ai/bytedance/seedream/v5/lite/text-to-image/playground">
+      Run this model interactively with your own prompts.
+    </Card>
+
+    ### Quick Start
+
+    <CodeGroup>
+      ```python title="Python" theme={null}
+      import fal_client
+
+      def on_queue_update(update):
+          if isinstance(update, fal_client.InProgress):
+              for log in update.logs:
+                 print(log["message"])
+
+      result = fal_client.subscribe(
+          "fal-ai/bytedance/seedream/v5/lite/text-to-image",
+          arguments={
+              "prompt": "Realistic DSLR photograph of anthropomorphic Penkingese dog enjoying a bowl of ramen on the Great Wall of China with the words \"Seedream 5.0 Lite available on fal\" visible at the top."
+          },
+          with_logs=True,
+          on_queue_update=on_queue_update,
+      )
+      print(result)
+      ```
+
+      ```javascript title="JavaScript" theme={null}
+      import { fal } from "@fal-ai/client";
+
+      const result = await fal.subscribe("fal-ai/bytedance/seedream/v5/lite/text-to-image", {
+        input: {
+            prompt: "Realistic DSLR photograph of anthropomorphic Penkingese dog enjoying a bowl of ramen on the Great Wall of China with the words \"Seedream 5.0 Lite available on fal\" visible at the top."
+          },
+        logs: true,
+        onQueueUpdate: (update) => {
+          if (update.status === "IN_PROGRESS") {
+            update.logs.map((log) => log.message).forEach(console.log);
+          }
+        },
+      });
+      console.log(result.data);
+      console.log(result.requestId);
+      ```
+
+      ```bash title="cURL" theme={null}
+      curl --request POST \
+        --url https://fal.run/fal-ai/bytedance/seedream/v5/lite/text-to-image \
+        --header "Authorization: Key $FAL_KEY" \
+        --header "Content-Type: application/json" \
+        --data '{
+        "prompt": "Realistic DSLR photograph of anthropomorphic Penkingese dog enjoying a bowl of ramen on the Great Wall of China with the words \"Seedream 5.0 Lite available on fal\" visible at the top."
+      }'
+      ```
+    </CodeGroup>
+
+    ## Examples
+
+    > A crumbling medieval stone castle floating on a massive chunk of earth above the clouds, thick roots dangling from the bottom, waterfalls cascading off the edges into the mist below, sunset sky painted in amber and violet, a flock of birds circling one tower, cinematic matte painting style, epic fan...
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc193/EKCKuHaYvSdxTaaD4lC0R_b0d7ebf49f1549e69be167d6c84b2070.png" alt="Generated image: A crumbling medieval stone castle floating on a massive chunk of earth above the" />
+    </Frame>
+
+    > A cozy attic reading nook on a rainy afternoon, warm watercolor illustration style. An overstuffed armchair with a patchwork quilt draped over it, a steaming mug of tea on a stack of books, a cat curled up on the windowsill watching rain streak down the glass. Soft warm lamplight, muted earth tones ...
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc193/Hisi7JfhJPercCx4ELfkd_f6878a536b4d4ad48421cdb4049851df.png" alt="Generated image: A cozy attic reading nook on a rainy afternoon, warm watercolor illustration sty" />
+    </Frame>
+
+    > On the left side of a small round marble cafe table, a man in a rust-colored linen shirt leaning forward with his chin on his hand. On the right side, a woman in an oversized cream knit sweater laughing with her head tilted back. Two steaming cappuccinos between them, a croissant on a plate. Warm Pa...
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc18e/8nwm9eNsIdO_pcJhyNc1P_40662ec4209a4dcf9601544a1e776465.png" alt="Generated image: On the left side of a small round marble cafe table, a man in a rust-colored lin" />
+    </Frame>
+
+    ### Input Schema
+
+    <ParamField body="prompt" type="string" required>
+      The text prompt used to generate the image
+    </ParamField>
+
+    <ParamField body="image_size" type="ImageSize | Enum" default="auto_2K">
+      The size of the generated image. Total pixels must be between 2560x1440 and 3072x3072. In case the image size does not fall within these parameters, the image size will be adjusted to by scaling. Default value: `auto_2K`
+
+      Possible values: `square_hd`, `square`, `portrait_4_3`, `portrait_16_9`, `landscape_4_3`, `landscape_16_9`, `auto_2K`, `auto_3K`
+    </ParamField>
+
+    <ParamField body="num_images" type="integer" default="1">
+      Number of separate model generations to be run with the prompt. Default value: `1`
+
+      Range: `1` to `6`
+    </ParamField>
+
+    <ParamField body="max_images" type="integer" default="1">
+      If set to a number greater than one, enables multi-image generation. The model will potentially return up to `max_images` images every generation, and in total, `num_images` generations will be carried out. In total, the number of images generated will be between `num_images` and `max_images*num_images`. Default value: `1`
+
+      Range: `1` to `6`
+    </ParamField>
+
+    <ParamField body="sync_mode" type="boolean" default="false">
+      If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+    </ParamField>
+
+    <ParamField body="enable_safety_checker" type="boolean" default="true">
+      If set to true, the safety checker will be enabled. Default value: `true`
+    </ParamField>
+
+    ### Output Schema
+
+    <ParamField body="images" type="list<Image>" required>
+      Generated images
+    </ParamField>
+
+    <ParamField body="seed" type="integer" required>
+      Seed used for generation.
+    </ParamField>
+
+    ### Input Example
+
+    ```json theme={null}
+    {
+      "prompt": "Realistic DSLR photograph of anthropomorphic Penkingese dog enjoying a bowl of ramen on the Great Wall of China with the words \"Seedream 5.0 Lite available on fal\" visible at the top.",
+      "image_size": "auto_2K",
+      "num_images": 1,
+      "max_images": 1,
+      "sync_mode": false,
+      "enable_safety_checker": true
+    }
+    ```
+
+    ### Output Example
+
+    ```json theme={null}
+    {
+      "images": [
+        {
+          "url": "https://v3b.fal.media/files/b/0a8fbf48/fv693UaOADKqnujJRZN90_4518fc5e1fed4fb29963b22a8cc3d5a6.png"
+        }
+      ],
+      "seed": 42
+    }
+    ```
+  </Tab>
+</Tabs>
+
+ByteDance's Seedream 5.0 Lite delivers fast, intelligent and high quality image editing suitable for creative advertising and real-world usecases. It can process up to 10 reference images simultaneously for complex multi-source compositions.
+
+**Built for:** Product mockup generation | Marketing asset creation | Creative iteration workflows
+
+***
+
+**What this means for you:**
+
+* **High-resolution output:** Generate images up to 3072x3072 pixels with flexible aspect ratios.
+* **Multi-image generation:** Request up to 6 separate generations per API call, with the option to generate multiple variations per generation using `max_images`
+* **Safety integration:** Built-in content filtering enabled by default, with the option to disable for controlled environments
+
+***
+
+| Metric                   | Result          | Context                                                             |
+| :----------------------- | :-------------- | :------------------------------------------------------------------ |
+| **Cost per Image**       | \$0.035         | Cheaper than Nano Banana and Seedream 4.5                           |
+| **Max Resolution**       | 9MP (3072x3072) | Total pixel count between 3.7MP and 9.43MP supported                |
+| **Batch Capability**     | 1-6 images      | Per generation, with multi-generation support via `max_images`      |
+| **Max Reference Images** | 10 images       | Multi-source composition capability (last 10 used if more provided) |
+| **Output Format**        | PNG via URL     | Async by default, sync mode available for data URI returns          |
+
+***
+
+## Technical Specifications
+
+| Spec                 | Details                                             |
+| :------------------- | :-------------------------------------------------- |
+| **Architecture**     | Seedream 5.0 Lite                                   |
+| **Input Formats**    | Text prompts with detailed natural language support |
+| **Output Formats**   | PNG images delivered via HTTPS URL or data URI      |
+| **Resolution Range** | 2560x1440 to 3072x3072 total pixels                 |
+| **License**          | Commercial use permitted under partner agreement    |
+
+## Related
+
+* [Bytedance](/docs/model-api-reference/image-generation-api/bytedance) — Image Generation
+
+## Limitations
+
+* `image_size` restricted to: `square_hd`, `square`, `portrait_4_3`, `portrait_16_9`, `landscape_4_3`, `landscape_16_9`, `auto_2K`, `auto_3K`
+* `num_images` range: 1 to 6
+* `max_images` range: 1 to 6
+* Content moderation via safety checker
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://fal.ai/docs/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Bytedance Seedream V5 Lite API
+
+> API reference for Bytedance Seedream V5 Lite. Image editing endpoint for the fast Lite version of Seedream 5.0, supporting high quality intelligent image editing with multiple inputs.
+
+<Tabs>
+  <Tab title="Edit">
+    **Endpoint:** `POST https://fal.run/fal-ai/bytedance/seedream/v5/lite/edit`
+    **Endpoint ID:** `fal-ai/bytedance/seedream/v5/lite/edit`
+
+    <Card title="Try it in the Playground" icon="play" href="https://fal.ai/models/fal-ai/bytedance/seedream/v5/lite/edit/playground">
+      Run this model interactively with your own prompts.
+    </Card>
+
+    ### Quick Start
+
+    <CodeGroup>
+      ```python title="Python" theme={null}
+      import fal_client
+
+      def on_queue_update(update):
+          if isinstance(update, fal_client.InProgress):
+              for log in update.logs:
+                 print(log["message"])
+
+      result = fal_client.subscribe(
+          "fal-ai/bytedance/seedream/v5/lite/edit",
+          arguments={
+              "prompt": "Replace the product in Figure 1 with that in Figure 2. Seamlessly render logo in Figure 3 into the product design, in frosted glass texture. Remove any extra text in Figure 1, and design a catchy tagline for the perfume.",
+              "image_urls": [
+                  "https://v3b.fal.media/files/b/0a8f9936/KOsb_qPB_W0ZJ0Ee2OsnU_586e2892841d46f09049ee7199b303d3.png",
+                  "https://v3b.fal.media/files/b/0a8f994e/JroWTogO6jOTFk9b6B3XM_591ca38cef2f44bbba2843cbf80fb1b2.png",
+                  "https://v3b.fal.media/files/b/0a8f9960/Q6pzwXAiFaFPOpSScoE-D_0eca5db19e5242739f127efe49b38922.png"
+              ]
+          },
+          with_logs=True,
+          on_queue_update=on_queue_update,
+      )
+      print(result)
+      ```
+
+      ```javascript title="JavaScript" theme={null}
+      import { fal } from "@fal-ai/client";
+
+      const result = await fal.subscribe("fal-ai/bytedance/seedream/v5/lite/edit", {
+        input: {
+            prompt: "Replace the product in Figure 1 with that in Figure 2. Seamlessly render logo in Figure 3 into the product design, in frosted glass texture. Remove any extra text in Figure 1, and design a catchy tagline for the perfume.",
+            image_urls: [
+              "https://v3b.fal.media/files/b/0a8f9936/KOsb_qPB_W0ZJ0Ee2OsnU_586e2892841d46f09049ee7199b303d3.png",
+              "https://v3b.fal.media/files/b/0a8f994e/JroWTogO6jOTFk9b6B3XM_591ca38cef2f44bbba2843cbf80fb1b2.png",
+              "https://v3b.fal.media/files/b/0a8f9960/Q6pzwXAiFaFPOpSScoE-D_0eca5db19e5242739f127efe49b38922.png"
+            ]
+          },
+        logs: true,
+        onQueueUpdate: (update) => {
+          if (update.status === "IN_PROGRESS") {
+            update.logs.map((log) => log.message).forEach(console.log);
+          }
+        },
+      });
+      console.log(result.data);
+      console.log(result.requestId);
+      ```
+
+      ```bash title="cURL" theme={null}
+      curl --request POST \
+        --url https://fal.run/fal-ai/bytedance/seedream/v5/lite/edit \
+        --header "Authorization: Key $FAL_KEY" \
+        --header "Content-Type: application/json" \
+        --data '{
+        "prompt": "Replace the product in Figure 1 with that in Figure 2. Seamlessly render logo in Figure 3 into the product design, in frosted glass texture. Remove any extra text in Figure 1, and design a catchy tagline for the perfume.",
+        "image_urls": [
+          "https://v3b.fal.media/files/b/0a8f9936/KOsb_qPB_W0ZJ0Ee2OsnU_586e2892841d46f09049ee7199b303d3.png",
+          "https://v3b.fal.media/files/b/0a8f994e/JroWTogO6jOTFk9b6B3XM_591ca38cef2f44bbba2843cbf80fb1b2.png",
+          "https://v3b.fal.media/files/b/0a8f9960/Q6pzwXAiFaFPOpSScoE-D_0eca5db19e5242739f127efe49b38922.png"
+        ]
+      }'
+      ```
+    </CodeGroup>
+
+    ## Examples
+
+    > Change the season to winter. Cover everything in fresh white snow. The trees should be bare with snow on branches. The fallen leaves are replaced by snow. Overcast grey sky. The red car has a thin layer of snow on the hood and roof. Tire tracks in the fresh snow on the road.
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc1a0/MX84wRTkjQh3JwBRTnvwj_5f3fd60da05144579bd30ada3997da10.png" alt="Generated image: Change the season to winter. Cover everything in fresh white snow. The trees sho" />
+    </Frame>
+
+    > Transform these into fluffy Japanese souffle pancakes. Make them much thicker and jigglier looking, tall and wobbly. Add a scoop of vanilla ice cream on top with a drizzle of honey. A small ceramic cup of matcha on the side. Change the setting to a cute Japanese cafe table with a checkered placemat....
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc22e/yYBznQsdzYgLDcFlhVOMQ_152dac218a2549dda8c4b82c0b256718.png" alt="Generated image: Transform these into fluffy Japanese souffle pancakes. Make them much thicker an" />
+    </Frame>
+
+    > Change the weather to an approaching thunderstorm. Dark dramatic storm clouds rolling over the mountains. Lightning bolt striking one of the peaks in the distance. The lake surface is choppy with small waves. Wind bending the trees. The light is eerie and dramatic with a break in the clouds letting ...
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc222/jcpgLgFk3hbrWS_3N32km_89ced5799c884b7c9ba80d19a4e89229.png" alt="Generated image: Change the weather to an approaching thunderstorm. Dark dramatic storm clouds ro" />
+    </Frame>
+
+    ### Input Schema
+
+    <ParamField body="prompt" type="string" required>
+      The text prompt used to edit the image
+    </ParamField>
+
+    <ParamField body="image_size" type="ImageSize | Enum" default="auto_2K">
+      The size of the generated image. Total pixels must be between 2560x1440 and 3072x3072. In case the image size does not fall within these parameters, the image size will be adjusted to by scaling. Default value: `auto_2K`
+
+      Possible values: `square_hd`, `square`, `portrait_4_3`, `portrait_16_9`, `landscape_4_3`, `landscape_16_9`, `auto_2K`, `auto_3K`
+    </ParamField>
+
+    <ParamField body="num_images" type="integer" default="1">
+      Number of separate model generations to be run with the prompt. Default value: `1`
+
+      Range: `1` to `6`
+    </ParamField>
+
+    <ParamField body="max_images" type="integer" default="1">
+      If set to a number greater than one, enables multi-image generation. The model will potentially return up to `max_images` images every generation, and in total, `num_images` generations will be carried out. In total, the number of images generated will be between `num_images` and `max_images*num_images`. Default value: `1`
+
+      Range: `1` to `6`
+    </ParamField>
+
+    <ParamField body="sync_mode" type="boolean" default="false">
+      If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+    </ParamField>
+
+    <ParamField body="enable_safety_checker" type="boolean" default="true">
+      If set to true, the safety checker will be enabled. Default value: `true`
+    </ParamField>
+
+    <ParamField body="image_urls" type="list<string>" required>
+      List of URLs of input images for editing. Presently, up to 10 image inputs are allowed. If over 10 images are sent, only the last 10 will be used.
+    </ParamField>
+
+    ### Output Schema
+
+    <ParamField body="images" type="list<Image>" required>
+      Generated images
+    </ParamField>
+
+    <ParamField body="seed" type="integer" required>
+      Seed used for generation.
+    </ParamField>
+
+    ### Input Example
+
+    ```json theme={null}
+    {
+      "prompt": "Replace the product in Figure 1 with that in Figure 2. Seamlessly render logo in Figure 3 into the product design, in frosted glass texture. Remove any extra text in Figure 1, and design a catchy tagline for the perfume.",
+      "image_size": "auto_2K",
+      "num_images": 1,
+      "max_images": 1,
+      "sync_mode": false,
+      "enable_safety_checker": true,
+      "image_urls": [
+        "https://v3b.fal.media/files/b/0a8f9936/KOsb_qPB_W0ZJ0Ee2OsnU_586e2892841d46f09049ee7199b303d3.png",
+        "https://v3b.fal.media/files/b/0a8f994e/JroWTogO6jOTFk9b6B3XM_591ca38cef2f44bbba2843cbf80fb1b2.png",
+        "https://v3b.fal.media/files/b/0a8f9960/Q6pzwXAiFaFPOpSScoE-D_0eca5db19e5242739f127efe49b38922.png"
+      ]
+    }
+    ```
+
+    ### Output Example
+
+    ```json theme={null}
+    {
+      "images": [
+        {
+          "url": "https://v3b.fal.media/files/b/0a8fbf56/wu9vcxO3xO6lkHv5zdiIs_7aa8564f6e4f4cc795ecb8e923deb2fb.png"
+        }
+      ],
+      "seed": 42
+    }
+    ```
+  </Tab>
+
+  <Tab title="Text To Image">
+    **Endpoint:** `POST https://fal.run/fal-ai/bytedance/seedream/v5/lite/text-to-image`
+    **Endpoint ID:** `fal-ai/bytedance/seedream/v5/lite/text-to-image`
+
+    <Card title="Try it in the Playground" icon="play" href="https://fal.ai/models/fal-ai/bytedance/seedream/v5/lite/text-to-image/playground">
+      Run this model interactively with your own prompts.
+    </Card>
+
+    ### Quick Start
+
+    <CodeGroup>
+      ```python title="Python" theme={null}
+      import fal_client
+
+      def on_queue_update(update):
+          if isinstance(update, fal_client.InProgress):
+              for log in update.logs:
+                 print(log["message"])
+
+      result = fal_client.subscribe(
+          "fal-ai/bytedance/seedream/v5/lite/text-to-image",
+          arguments={
+              "prompt": "Realistic DSLR photograph of anthropomorphic Penkingese dog enjoying a bowl of ramen on the Great Wall of China with the words \"Seedream 5.0 Lite available on fal\" visible at the top."
+          },
+          with_logs=True,
+          on_queue_update=on_queue_update,
+      )
+      print(result)
+      ```
+
+      ```javascript title="JavaScript" theme={null}
+      import { fal } from "@fal-ai/client";
+
+      const result = await fal.subscribe("fal-ai/bytedance/seedream/v5/lite/text-to-image", {
+        input: {
+            prompt: "Realistic DSLR photograph of anthropomorphic Penkingese dog enjoying a bowl of ramen on the Great Wall of China with the words \"Seedream 5.0 Lite available on fal\" visible at the top."
+          },
+        logs: true,
+        onQueueUpdate: (update) => {
+          if (update.status === "IN_PROGRESS") {
+            update.logs.map((log) => log.message).forEach(console.log);
+          }
+        },
+      });
+      console.log(result.data);
+      console.log(result.requestId);
+      ```
+
+      ```bash title="cURL" theme={null}
+      curl --request POST \
+        --url https://fal.run/fal-ai/bytedance/seedream/v5/lite/text-to-image \
+        --header "Authorization: Key $FAL_KEY" \
+        --header "Content-Type: application/json" \
+        --data '{
+        "prompt": "Realistic DSLR photograph of anthropomorphic Penkingese dog enjoying a bowl of ramen on the Great Wall of China with the words \"Seedream 5.0 Lite available on fal\" visible at the top."
+      }'
+      ```
+    </CodeGroup>
+
+    ## Examples
+
+    > A crumbling medieval stone castle floating on a massive chunk of earth above the clouds, thick roots dangling from the bottom, waterfalls cascading off the edges into the mist below, sunset sky painted in amber and violet, a flock of birds circling one tower, cinematic matte painting style, epic fan...
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc193/EKCKuHaYvSdxTaaD4lC0R_b0d7ebf49f1549e69be167d6c84b2070.png" alt="Generated image: A crumbling medieval stone castle floating on a massive chunk of earth above the" />
+    </Frame>
+
+    > A cozy attic reading nook on a rainy afternoon, warm watercolor illustration style. An overstuffed armchair with a patchwork quilt draped over it, a steaming mug of tea on a stack of books, a cat curled up on the windowsill watching rain streak down the glass. Soft warm lamplight, muted earth tones ...
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc193/Hisi7JfhJPercCx4ELfkd_f6878a536b4d4ad48421cdb4049851df.png" alt="Generated image: A cozy attic reading nook on a rainy afternoon, warm watercolor illustration sty" />
+    </Frame>
+
+    > On the left side of a small round marble cafe table, a man in a rust-colored linen shirt leaning forward with his chin on his hand. On the right side, a woman in an oversized cream knit sweater laughing with her head tilted back. Two steaming cappuccinos between them, a croissant on a plate. Warm Pa...
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc18e/8nwm9eNsIdO_pcJhyNc1P_40662ec4209a4dcf9601544a1e776465.png" alt="Generated image: On the left side of a small round marble cafe table, a man in a rust-colored lin" />
+    </Frame>
+
+    ### Input Schema
+
+    <ParamField body="prompt" type="string" required>
+      The text prompt used to generate the image
+    </ParamField>
+
+    <ParamField body="image_size" type="ImageSize | Enum" default="auto_2K">
+      The size of the generated image. Total pixels must be between 2560x1440 and 3072x3072. In case the image size does not fall within these parameters, the image size will be adjusted to by scaling. Default value: `auto_2K`
+
+      Possible values: `square_hd`, `square`, `portrait_4_3`, `portrait_16_9`, `landscape_4_3`, `landscape_16_9`, `auto_2K`, `auto_3K`
+    </ParamField>
+
+    <ParamField body="num_images" type="integer" default="1">
+      Number of separate model generations to be run with the prompt. Default value: `1`
+
+      Range: `1` to `6`
+    </ParamField>
+
+    <ParamField body="max_images" type="integer" default="1">
+      If set to a number greater than one, enables multi-image generation. The model will potentially return up to `max_images` images every generation, and in total, `num_images` generations will be carried out. In total, the number of images generated will be between `num_images` and `max_images*num_images`. Default value: `1`
+
+      Range: `1` to `6`
+    </ParamField>
+
+    <ParamField body="sync_mode" type="boolean" default="false">
+      If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+    </ParamField>
+
+    <ParamField body="enable_safety_checker" type="boolean" default="true">
+      If set to true, the safety checker will be enabled. Default value: `true`
+    </ParamField>
+
+    ### Output Schema
+
+    <ParamField body="images" type="list<Image>" required>
+      Generated images
+    </ParamField>
+
+    <ParamField body="seed" type="integer" required>
+      Seed used for generation.
+    </ParamField>
+
+    ### Input Example
+
+    ```json theme={null}
+    {
+      "prompt": "Realistic DSLR photograph of anthropomorphic Penkingese dog enjoying a bowl of ramen on the Great Wall of China with the words \"Seedream 5.0 Lite available on fal\" visible at the top.",
+      "image_size": "auto_2K",
+      "num_images": 1,
+      "max_images": 1,
+      "sync_mode": false,
+      "enable_safety_checker": true
+    }
+    ```
+
+    ### Output Example
+
+    ```json theme={null}
+    {
+      "images": [
+        {
+          "url": "https://v3b.fal.media/files/b/0a8fbf48/fv693UaOADKqnujJRZN90_4518fc5e1fed4fb29963b22a8cc3d5a6.png"
+        }
+      ],
+      "seed": 42
+    }
+    ```
+  </Tab>
+</Tabs>
+
+ByteDance's Seedream 5.0 Lite delivers fast, intelligent and high quality image editing suitable for creative advertising and real-world usecases. It can process up to 10 reference images simultaneously for complex multi-source compositions.
+
+**Built for:** Product mockup generation | Marketing asset creation | Creative iteration workflows
+
+***
+
+**What this means for you:**
+
+* **High-resolution output:** Generate images up to 3072x3072 pixels with flexible aspect ratios.
+* **Multi-image generation:** Request up to 6 separate generations per API call, with the option to generate multiple variations per generation using `max_images`
+* **Safety integration:** Built-in content filtering enabled by default, with the option to disable for controlled environments
+
+***
+
+| Metric                   | Result          | Context                                                             |
+| :----------------------- | :-------------- | :------------------------------------------------------------------ |
+| **Cost per Image**       | \$0.035         | Cheaper than Nano Banana and Seedream 4.5                           |
+| **Max Resolution**       | 9MP (3072x3072) | Total pixel count between 3.7MP and 9.43MP supported                |
+| **Batch Capability**     | 1-6 images      | Per generation, with multi-generation support via `max_images`      |
+| **Max Reference Images** | 10 images       | Multi-source composition capability (last 10 used if more provided) |
+| **Output Format**        | PNG via URL     | Async by default, sync mode available for data URI returns          |
+
+***
+
+## Technical Specifications
+
+| Spec                 | Details                                             |
+| :------------------- | :-------------------------------------------------- |
+| **Architecture**     | Seedream 5.0 Lite                                   |
+| **Input Formats**    | Text prompts with detailed natural language support |
+| **Output Formats**   | PNG images delivered via HTTPS URL or data URI      |
+| **Resolution Range** | 2560x1440 to 3072x3072 total pixels                 |
+| **License**          | Commercial use permitted under partner agreement    |
+
+## Related
+
+* [Bytedance](/docs/model-api-reference/image-generation-api/bytedance) — Image Generation
+
+## Limitations
+
+* `image_size` restricted to: `square_hd`, `square`, `portrait_4_3`, `portrait_16_9`, `landscape_4_3`, `landscape_16_9`, `auto_2K`, `auto_3K`
+* `num_images` range: 1 to 6
+* `max_images` range: 1 to 6
+* Content moderation via safety checker
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://fal.ai/docs/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Bytedance Seedream V5 Lite API
+
+> API reference for Bytedance Seedream V5 Lite. Image editing endpoint for the fast Lite version of Seedream 5.0, supporting high quality intelligent image editing with multiple inputs.
+
+<Tabs>
+  <Tab title="Edit">
+    **Endpoint:** `POST https://fal.run/fal-ai/bytedance/seedream/v5/lite/edit`
+    **Endpoint ID:** `fal-ai/bytedance/seedream/v5/lite/edit`
+
+    <Card title="Try it in the Playground" icon="play" href="https://fal.ai/models/fal-ai/bytedance/seedream/v5/lite/edit/playground">
+      Run this model interactively with your own prompts.
+    </Card>
+
+    ### Quick Start
+
+    <CodeGroup>
+      ```python title="Python" theme={null}
+      import fal_client
+
+      def on_queue_update(update):
+          if isinstance(update, fal_client.InProgress):
+              for log in update.logs:
+                 print(log["message"])
+
+      result = fal_client.subscribe(
+          "fal-ai/bytedance/seedream/v5/lite/edit",
+          arguments={
+              "prompt": "Replace the product in Figure 1 with that in Figure 2. Seamlessly render logo in Figure 3 into the product design, in frosted glass texture. Remove any extra text in Figure 1, and design a catchy tagline for the perfume.",
+              "image_urls": [
+                  "https://v3b.fal.media/files/b/0a8f9936/KOsb_qPB_W0ZJ0Ee2OsnU_586e2892841d46f09049ee7199b303d3.png",
+                  "https://v3b.fal.media/files/b/0a8f994e/JroWTogO6jOTFk9b6B3XM_591ca38cef2f44bbba2843cbf80fb1b2.png",
+                  "https://v3b.fal.media/files/b/0a8f9960/Q6pzwXAiFaFPOpSScoE-D_0eca5db19e5242739f127efe49b38922.png"
+              ]
+          },
+          with_logs=True,
+          on_queue_update=on_queue_update,
+      )
+      print(result)
+      ```
+
+      ```javascript title="JavaScript" theme={null}
+      import { fal } from "@fal-ai/client";
+
+      const result = await fal.subscribe("fal-ai/bytedance/seedream/v5/lite/edit", {
+        input: {
+            prompt: "Replace the product in Figure 1 with that in Figure 2. Seamlessly render logo in Figure 3 into the product design, in frosted glass texture. Remove any extra text in Figure 1, and design a catchy tagline for the perfume.",
+            image_urls: [
+              "https://v3b.fal.media/files/b/0a8f9936/KOsb_qPB_W0ZJ0Ee2OsnU_586e2892841d46f09049ee7199b303d3.png",
+              "https://v3b.fal.media/files/b/0a8f994e/JroWTogO6jOTFk9b6B3XM_591ca38cef2f44bbba2843cbf80fb1b2.png",
+              "https://v3b.fal.media/files/b/0a8f9960/Q6pzwXAiFaFPOpSScoE-D_0eca5db19e5242739f127efe49b38922.png"
+            ]
+          },
+        logs: true,
+        onQueueUpdate: (update) => {
+          if (update.status === "IN_PROGRESS") {
+            update.logs.map((log) => log.message).forEach(console.log);
+          }
+        },
+      });
+      console.log(result.data);
+      console.log(result.requestId);
+      ```
+
+      ```bash title="cURL" theme={null}
+      curl --request POST \
+        --url https://fal.run/fal-ai/bytedance/seedream/v5/lite/edit \
+        --header "Authorization: Key $FAL_KEY" \
+        --header "Content-Type: application/json" \
+        --data '{
+        "prompt": "Replace the product in Figure 1 with that in Figure 2. Seamlessly render logo in Figure 3 into the product design, in frosted glass texture. Remove any extra text in Figure 1, and design a catchy tagline for the perfume.",
+        "image_urls": [
+          "https://v3b.fal.media/files/b/0a8f9936/KOsb_qPB_W0ZJ0Ee2OsnU_586e2892841d46f09049ee7199b303d3.png",
+          "https://v3b.fal.media/files/b/0a8f994e/JroWTogO6jOTFk9b6B3XM_591ca38cef2f44bbba2843cbf80fb1b2.png",
+          "https://v3b.fal.media/files/b/0a8f9960/Q6pzwXAiFaFPOpSScoE-D_0eca5db19e5242739f127efe49b38922.png"
+        ]
+      }'
+      ```
+    </CodeGroup>
+
+    ## Examples
+
+    > Change the season to winter. Cover everything in fresh white snow. The trees should be bare with snow on branches. The fallen leaves are replaced by snow. Overcast grey sky. The red car has a thin layer of snow on the hood and roof. Tire tracks in the fresh snow on the road.
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc1a0/MX84wRTkjQh3JwBRTnvwj_5f3fd60da05144579bd30ada3997da10.png" alt="Generated image: Change the season to winter. Cover everything in fresh white snow. The trees sho" />
+    </Frame>
+
+    > Transform these into fluffy Japanese souffle pancakes. Make them much thicker and jigglier looking, tall and wobbly. Add a scoop of vanilla ice cream on top with a drizzle of honey. A small ceramic cup of matcha on the side. Change the setting to a cute Japanese cafe table with a checkered placemat....
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc22e/yYBznQsdzYgLDcFlhVOMQ_152dac218a2549dda8c4b82c0b256718.png" alt="Generated image: Transform these into fluffy Japanese souffle pancakes. Make them much thicker an" />
+    </Frame>
+
+    > Change the weather to an approaching thunderstorm. Dark dramatic storm clouds rolling over the mountains. Lightning bolt striking one of the peaks in the distance. The lake surface is choppy with small waves. Wind bending the trees. The light is eerie and dramatic with a break in the clouds letting ...
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc222/jcpgLgFk3hbrWS_3N32km_89ced5799c884b7c9ba80d19a4e89229.png" alt="Generated image: Change the weather to an approaching thunderstorm. Dark dramatic storm clouds ro" />
+    </Frame>
+
+    ### Input Schema
+
+    <ParamField body="prompt" type="string" required>
+      The text prompt used to edit the image
+    </ParamField>
+
+    <ParamField body="image_size" type="ImageSize | Enum" default="auto_2K">
+      The size of the generated image. Total pixels must be between 2560x1440 and 3072x3072. In case the image size does not fall within these parameters, the image size will be adjusted to by scaling. Default value: `auto_2K`
+
+      Possible values: `square_hd`, `square`, `portrait_4_3`, `portrait_16_9`, `landscape_4_3`, `landscape_16_9`, `auto_2K`, `auto_3K`
+    </ParamField>
+
+    <ParamField body="num_images" type="integer" default="1">
+      Number of separate model generations to be run with the prompt. Default value: `1`
+
+      Range: `1` to `6`
+    </ParamField>
+
+    <ParamField body="max_images" type="integer" default="1">
+      If set to a number greater than one, enables multi-image generation. The model will potentially return up to `max_images` images every generation, and in total, `num_images` generations will be carried out. In total, the number of images generated will be between `num_images` and `max_images*num_images`. Default value: `1`
+
+      Range: `1` to `6`
+    </ParamField>
+
+    <ParamField body="sync_mode" type="boolean" default="false">
+      If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+    </ParamField>
+
+    <ParamField body="enable_safety_checker" type="boolean" default="true">
+      If set to true, the safety checker will be enabled. Default value: `true`
+    </ParamField>
+
+    <ParamField body="image_urls" type="list<string>" required>
+      List of URLs of input images for editing. Presently, up to 10 image inputs are allowed. If over 10 images are sent, only the last 10 will be used.
+    </ParamField>
+
+    ### Output Schema
+
+    <ParamField body="images" type="list<Image>" required>
+      Generated images
+    </ParamField>
+
+    <ParamField body="seed" type="integer" required>
+      Seed used for generation.
+    </ParamField>
+
+    ### Input Example
+
+    ```json theme={null}
+    {
+      "prompt": "Replace the product in Figure 1 with that in Figure 2. Seamlessly render logo in Figure 3 into the product design, in frosted glass texture. Remove any extra text in Figure 1, and design a catchy tagline for the perfume.",
+      "image_size": "auto_2K",
+      "num_images": 1,
+      "max_images": 1,
+      "sync_mode": false,
+      "enable_safety_checker": true,
+      "image_urls": [
+        "https://v3b.fal.media/files/b/0a8f9936/KOsb_qPB_W0ZJ0Ee2OsnU_586e2892841d46f09049ee7199b303d3.png",
+        "https://v3b.fal.media/files/b/0a8f994e/JroWTogO6jOTFk9b6B3XM_591ca38cef2f44bbba2843cbf80fb1b2.png",
+        "https://v3b.fal.media/files/b/0a8f9960/Q6pzwXAiFaFPOpSScoE-D_0eca5db19e5242739f127efe49b38922.png"
+      ]
+    }
+    ```
+
+    ### Output Example
+
+    ```json theme={null}
+    {
+      "images": [
+        {
+          "url": "https://v3b.fal.media/files/b/0a8fbf56/wu9vcxO3xO6lkHv5zdiIs_7aa8564f6e4f4cc795ecb8e923deb2fb.png"
+        }
+      ],
+      "seed": 42
+    }
+    ```
+  </Tab>
+
+  <Tab title="Text To Image">
+    **Endpoint:** `POST https://fal.run/fal-ai/bytedance/seedream/v5/lite/text-to-image`
+    **Endpoint ID:** `fal-ai/bytedance/seedream/v5/lite/text-to-image`
+
+    <Card title="Try it in the Playground" icon="play" href="https://fal.ai/models/fal-ai/bytedance/seedream/v5/lite/text-to-image/playground">
+      Run this model interactively with your own prompts.
+    </Card>
+
+    ### Quick Start
+
+    <CodeGroup>
+      ```python title="Python" theme={null}
+      import fal_client
+
+      def on_queue_update(update):
+          if isinstance(update, fal_client.InProgress):
+              for log in update.logs:
+                 print(log["message"])
+
+      result = fal_client.subscribe(
+          "fal-ai/bytedance/seedream/v5/lite/text-to-image",
+          arguments={
+              "prompt": "Realistic DSLR photograph of anthropomorphic Penkingese dog enjoying a bowl of ramen on the Great Wall of China with the words \"Seedream 5.0 Lite available on fal\" visible at the top."
+          },
+          with_logs=True,
+          on_queue_update=on_queue_update,
+      )
+      print(result)
+      ```
+
+      ```javascript title="JavaScript" theme={null}
+      import { fal } from "@fal-ai/client";
+
+      const result = await fal.subscribe("fal-ai/bytedance/seedream/v5/lite/text-to-image", {
+        input: {
+            prompt: "Realistic DSLR photograph of anthropomorphic Penkingese dog enjoying a bowl of ramen on the Great Wall of China with the words \"Seedream 5.0 Lite available on fal\" visible at the top."
+          },
+        logs: true,
+        onQueueUpdate: (update) => {
+          if (update.status === "IN_PROGRESS") {
+            update.logs.map((log) => log.message).forEach(console.log);
+          }
+        },
+      });
+      console.log(result.data);
+      console.log(result.requestId);
+      ```
+
+      ```bash title="cURL" theme={null}
+      curl --request POST \
+        --url https://fal.run/fal-ai/bytedance/seedream/v5/lite/text-to-image \
+        --header "Authorization: Key $FAL_KEY" \
+        --header "Content-Type: application/json" \
+        --data '{
+        "prompt": "Realistic DSLR photograph of anthropomorphic Penkingese dog enjoying a bowl of ramen on the Great Wall of China with the words \"Seedream 5.0 Lite available on fal\" visible at the top."
+      }'
+      ```
+    </CodeGroup>
+
+    ## Examples
+
+    > A crumbling medieval stone castle floating on a massive chunk of earth above the clouds, thick roots dangling from the bottom, waterfalls cascading off the edges into the mist below, sunset sky painted in amber and violet, a flock of birds circling one tower, cinematic matte painting style, epic fan...
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc193/EKCKuHaYvSdxTaaD4lC0R_b0d7ebf49f1549e69be167d6c84b2070.png" alt="Generated image: A crumbling medieval stone castle floating on a massive chunk of earth above the" />
+    </Frame>
+
+    > A cozy attic reading nook on a rainy afternoon, warm watercolor illustration style. An overstuffed armchair with a patchwork quilt draped over it, a steaming mug of tea on a stack of books, a cat curled up on the windowsill watching rain streak down the glass. Soft warm lamplight, muted earth tones ...
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc193/Hisi7JfhJPercCx4ELfkd_f6878a536b4d4ad48421cdb4049851df.png" alt="Generated image: A cozy attic reading nook on a rainy afternoon, warm watercolor illustration sty" />
+    </Frame>
+
+    > On the left side of a small round marble cafe table, a man in a rust-colored linen shirt leaning forward with his chin on his hand. On the right side, a woman in an oversized cream knit sweater laughing with her head tilted back. Two steaming cappuccinos between them, a croissant on a plate. Warm Pa...
+
+    <Frame>
+      <img src="https://v3b.fal.media/files/b/0a8fc18e/8nwm9eNsIdO_pcJhyNc1P_40662ec4209a4dcf9601544a1e776465.png" alt="Generated image: On the left side of a small round marble cafe table, a man in a rust-colored lin" />
+    </Frame>
+
+    ### Input Schema
+
+    <ParamField body="prompt" type="string" required>
+      The text prompt used to generate the image
+    </ParamField>
+
+    <ParamField body="image_size" type="ImageSize | Enum" default="auto_2K">
+      The size of the generated image. Total pixels must be between 2560x1440 and 3072x3072. In case the image size does not fall within these parameters, the image size will be adjusted to by scaling. Default value: `auto_2K`
+
+      Possible values: `square_hd`, `square`, `portrait_4_3`, `portrait_16_9`, `landscape_4_3`, `landscape_16_9`, `auto_2K`, `auto_3K`
+    </ParamField>
+
+    <ParamField body="num_images" type="integer" default="1">
+      Number of separate model generations to be run with the prompt. Default value: `1`
+
+      Range: `1` to `6`
+    </ParamField>
+
+    <ParamField body="max_images" type="integer" default="1">
+      If set to a number greater than one, enables multi-image generation. The model will potentially return up to `max_images` images every generation, and in total, `num_images` generations will be carried out. In total, the number of images generated will be between `num_images` and `max_images*num_images`. Default value: `1`
+
+      Range: `1` to `6`
+    </ParamField>
+
+    <ParamField body="sync_mode" type="boolean" default="false">
+      If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+    </ParamField>
+
+    <ParamField body="enable_safety_checker" type="boolean" default="true">
+      If set to true, the safety checker will be enabled. Default value: `true`
+    </ParamField>
+
+    ### Output Schema
+
+    <ParamField body="images" type="list<Image>" required>
+      Generated images
+    </ParamField>
+
+    <ParamField body="seed" type="integer" required>
+      Seed used for generation.
+    </ParamField>
+
+    ### Input Example
+
+    ```json theme={null}
+    {
+      "prompt": "Realistic DSLR photograph of anthropomorphic Penkingese dog enjoying a bowl of ramen on the Great Wall of China with the words \"Seedream 5.0 Lite available on fal\" visible at the top.",
+      "image_size": "auto_2K",
+      "num_images": 1,
+      "max_images": 1,
+      "sync_mode": false,
+      "enable_safety_checker": true
+    }
+    ```
+
+    ### Output Example
+
+    ```json theme={null}
+    {
+      "images": [
+        {
+          "url": "https://v3b.fal.media/files/b/0a8fbf48/fv693UaOADKqnujJRZN90_4518fc5e1fed4fb29963b22a8cc3d5a6.png"
+        }
+      ],
+      "seed": 42
+    }
+    ```
+  </Tab>
+</Tabs>
+
+ByteDance's Seedream 5.0 Lite delivers fast, intelligent and high quality image editing suitable for creative advertising and real-world usecases. It can process up to 10 reference images simultaneously for complex multi-source compositions.
+
+**Built for:** Product mockup generation | Marketing asset creation | Creative iteration workflows
+
+***
+
+**What this means for you:**
+
+* **High-resolution output:** Generate images up to 3072x3072 pixels with flexible aspect ratios.
+* **Multi-image generation:** Request up to 6 separate generations per API call, with the option to generate multiple variations per generation using `max_images`
+* **Safety integration:** Built-in content filtering enabled by default, with the option to disable for controlled environments
+
+***
+
+| Metric                   | Result          | Context                                                             |
+| :----------------------- | :-------------- | :------------------------------------------------------------------ |
+| **Cost per Image**       | \$0.035         | Cheaper than Nano Banana and Seedream 4.5                           |
+| **Max Resolution**       | 9MP (3072x3072) | Total pixel count between 3.7MP and 9.43MP supported                |
+| **Batch Capability**     | 1-6 images      | Per generation, with multi-generation support via `max_images`      |
+| **Max Reference Images** | 10 images       | Multi-source composition capability (last 10 used if more provided) |
+| **Output Format**        | PNG via URL     | Async by default, sync mode available for data URI returns          |
+
+***
+
+## Technical Specifications
+
+| Spec                 | Details                                             |
+| :------------------- | :-------------------------------------------------- |
+| **Architecture**     | Seedream 5.0 Lite                                   |
+| **Input Formats**    | Text prompts with detailed natural language support |
+| **Output Formats**   | PNG images delivered via HTTPS URL or data URI      |
+| **Resolution Range** | 2560x1440 to 3072x3072 total pixels                 |
+| **License**          | Commercial use permitted under partner agreement    |
+
+## Related
+
+* [Bytedance](/docs/model-api-reference/image-generation-api/bytedance) — Image Generation
+
+## Limitations
+
+* `image_size` restricted to: `square_hd`, `square`, `portrait_4_3`, `portrait_16_9`, `landscape_4_3`, `landscape_16_9`, `auto_2K`, `auto_3K`
+* `num_images` range: 1 to 6
+* `max_images` range: 1 to 6
+* Content moderation via safety checker
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://fal.ai/docs/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Xai Grok Imagine Image API
+
+> API reference for Xai Grok Imagine Image. Generate highly aesthetic images with xAI's Grok Imagine Image generation model.
+
+<Tabs>
+  <Tab title="Grok Imagine Image">
+    **Endpoint:** `POST https://fal.run/xai/grok-imagine-image`
+    **Endpoint ID:** `xai/grok-imagine-image`
+
+    <Card title="Try it in the Playground" icon="play" href="https://fal.ai/models/xai/grok-imagine-image/playground">
+      Run this model interactively with your own prompts.
+    </Card>
+
+    ### Quick Start
+
+    <CodeGroup>
+      ```python title="Python" theme={null}
+      import fal_client
+
+      def on_queue_update(update):
+          if isinstance(update, fal_client.InProgress):
+              for log in update.logs:
+                 print(log["message"])
+
+      result = fal_client.subscribe(
+          "xai/grok-imagine-image",
+          arguments={
+              "prompt": "Abstract human silhouette, golden particles ready to burst outward representing joy, data visualization style, emotional expression through particles, artistic scientific"
+          },
+          with_logs=True,
+          on_queue_update=on_queue_update,
+      )
+      print(result)
+      ```
+
+      ```javascript title="JavaScript" theme={null}
+      import { fal } from "@fal-ai/client";
+
+      const result = await fal.subscribe("xai/grok-imagine-image", {
+        input: {
+            prompt: "Abstract human silhouette, golden particles ready to burst outward representing joy, data visualization style, emotional expression through particles, artistic scientific"
+          },
+        logs: true,
+        onQueueUpdate: (update) => {
+          if (update.status === "IN_PROGRESS") {
+            update.logs.map((log) => log.message).forEach(console.log);
+          }
+        },
+      });
+      console.log(result.data);
+      console.log(result.requestId);
+      ```
+
+      ```bash title="cURL" theme={null}
+      curl --request POST \
+        --url https://fal.run/xai/grok-imagine-image \
+        --header "Authorization: Key $FAL_KEY" \
+        --header "Content-Type: application/json" \
+        --data '{
+        "prompt": "Abstract human silhouette, golden particles ready to burst outward representing joy, data visualization style, emotional expression through particles, artistic scientific"
+      }'
+      ```
+    </CodeGroup>
+
+    ### Input Schema
+
+    <ParamField body="prompt" type="string" required>
+      Text description of the desired image.
+    </ParamField>
+
+    <ParamField body="num_images" type="integer" default="1">
+      Number of images to generate. Default value: `1`
+
+      Range: `1` to `4`
+    </ParamField>
+
+    <ParamField body="aspect_ratio" type="AspectRatioEnum" default="1:1">
+      Aspect ratio of the generated image. Default value: `"1:1"`
+
+      Possible values: `2:1`, `20:9`, `19.5:9`, `16:9`, `4:3`, `3:2`, `1:1`, `2:3`, `3:4`, `9:16`, `9:19.5`, `9:20`, `1:2`
+    </ParamField>
+
+    <ParamField body="resolution" type="ResolutionEnum" default="1k">
+      Resolution of the generated image. `1k` for standard resolution, `2k` for high resolution. Default value: `"1k"`
+
+      Possible values: `1k`, `2k`
+    </ParamField>
+
+    <ParamField body="output_format" type="OutputFormatEnum" default="jpeg">
+      The format of the generated image. Default value: `"jpeg"`
+
+      Possible values: `jpeg`, `png`, `webp`
+    </ParamField>
+
+    <ParamField body="sync_mode" type="boolean" default="false">
+      If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+    </ParamField>
+
+    ### Output Schema
+
+    <ParamField body="images" type="list<ImageFile>" required>
+      The URL of the generated image.
+    </ParamField>
+
+    <ParamField body="revised_prompt" type="string" required>
+      The enhanced prompt that was used to generate the image.
+    </ParamField>
+
+    ### Input Example
+
+    ```json theme={null}
+    {
+      "prompt": "Abstract human silhouette, golden particles ready to burst outward representing joy, data visualization style, emotional expression through particles, artistic scientific",
+      "num_images": 1,
+      "aspect_ratio": "1:1",
+      "resolution": "1k",
+      "output_format": "jpeg",
+      "sync_mode": false
+    }
+    ```
+
+    ### Output Example
+
+    ```json theme={null}
+    {
+      "images": [
+        {
+          "url": "https://v3b.fal.media/files/b/0a8b90b7/9avg_nKJmcVinjQHJR_Ja.jpg"
+        }
+      ],
+      "revised_prompt": ""
+    }
+    ```
+  </Tab>
+
+  <Tab title="Edit">
+    **Endpoint:** `POST https://fal.run/xai/grok-imagine-image/edit`
+    **Endpoint ID:** `xai/grok-imagine-image/edit`
+
+    <Card title="Try it in the Playground" icon="play" href="https://fal.ai/models/xai/grok-imagine-image/edit/playground">
+      Run this model interactively with your own prompts.
+    </Card>
+
+    ### Quick Start
+
+    <CodeGroup>
+      ```python title="Python" theme={null}
+      import fal_client
+
+      def on_queue_update(update):
+          if isinstance(update, fal_client.InProgress):
+              for log in update.logs:
+                 print(log["message"])
+
+      result = fal_client.subscribe(
+          "xai/grok-imagine-image/edit",
+          arguments={
+              "prompt": "Make this scene more realistic but still keep the game vibes"
+          },
+          with_logs=True,
+          on_queue_update=on_queue_update,
+      )
+      print(result)
+      ```
+
+      ```javascript title="JavaScript" theme={null}
+      import { fal } from "@fal-ai/client";
+
+      const result = await fal.subscribe("xai/grok-imagine-image/edit", {
+        input: {
+            prompt: "Make this scene more realistic but still keep the game vibes"
+          },
+        logs: true,
+        onQueueUpdate: (update) => {
+          if (update.status === "IN_PROGRESS") {
+            update.logs.map((log) => log.message).forEach(console.log);
+          }
+        },
+      });
+      console.log(result.data);
+      console.log(result.requestId);
+      ```
+
+      ```bash title="cURL" theme={null}
+      curl --request POST \
+        --url https://fal.run/xai/grok-imagine-image/edit \
+        --header "Authorization: Key $FAL_KEY" \
+        --header "Content-Type: application/json" \
+        --data '{
+        "prompt": "Make this scene more realistic but still keep the game vibes"
+      }'
+      ```
+    </CodeGroup>
+
+    ### Input Schema
+
+    <ParamField body="prompt" type="string" required>
+      Text description of the desired image.
+    </ParamField>
+
+    <ParamField body="num_images" type="integer" default="1">
+      Number of images to generate. Default value: `1`
+
+      Range: `1` to `4`
+    </ParamField>
+
+    <ParamField body="resolution" type="ResolutionEnum" default="1k">
+      Resolution of the generated image. `1k` for standard resolution, `2k` for high resolution. Default value: `"1k"`
+
+      Possible values: `1k`, `2k`
+    </ParamField>
+
+    <ParamField body="output_format" type="OutputFormatEnum" default="jpeg">
+      The format of the generated image. Default value: `"jpeg"`
+
+      Possible values: `jpeg`, `png`, `webp`
+    </ParamField>
+
+    <ParamField body="sync_mode" type="boolean" default="false">
+      If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+    </ParamField>
+
+    <ParamField body="image_urls" type="list<string>">
+      List of URLs of the images to edit. A maximum of 3 images are supported.
+    </ParamField>
+
+    ### Output Schema
+
+    <ParamField body="images" type="list<ImageFile>" required>
+      The URL of the edited image.
+    </ParamField>
+
+    <ParamField body="revised_prompt" type="string" required>
+      The enhanced prompt that was used to generate the image.
+    </ParamField>
+
+    ### Input Example
+
+    ```json theme={null}
+    {
+      "prompt": "Make this scene more realistic but still keep the game vibes",
+      "num_images": 1,
+      "resolution": "1k",
+      "output_format": "jpeg",
+      "sync_mode": false,
+      "image_urls": [
+        "https://v3b.fal.media/files/b/0a8b911d/Abk8vStrvmSPlzUqI_NN3_image_043.png"
+      ]
+    }
+    ```
+
+    ### Output Example
+
+    ```json theme={null}
+    {
+      "images": [
+        {
+          "url": "https://v3b.fal.media/files/b/0a8b911d/XMqiVoO2ECXUZEUYmPl2l.jpg"
+        }
+      ],
+      "revised_prompt": ""
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Related
+
+* [Grok Imagine Image](/docs/model-api-reference/image-generation-api/grok-imagine-image) — Image Generation
+
+## Limitations
+
+* `num_images` range: 1 to 4
+* `resolution` restricted to: `1k`, `2k`
+* `output_format` restricted to: `jpeg`, `png`, `webp`
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://fal.ai/docs/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Z Image Turbo Image To Image API
+
+> API reference for Z Image Turbo Image To Image. Generate images from text and images using Z-Image Turbo, Tongyi-MAI's super-fast 6B model.
+
+<Tabs>
+  <Tab title="Image To Image">
+    **Endpoint:** `POST https://fal.run/fal-ai/z-image/turbo/image-to-image`
+    **Endpoint ID:** `fal-ai/z-image/turbo/image-to-image`
+
+    <Card title="Try it in the Playground" icon="play" href="https://fal.ai/models/fal-ai/z-image/turbo/image-to-image/playground">
+      Run this model interactively with your own prompts.
+    </Card>
+
+    ### Quick Start
+
+    <CodeGroup>
+      ```python title="Python" theme={null}
+      import fal_client
+
+      def on_queue_update(update):
+          if isinstance(update, fal_client.InProgress):
+              for log in update.logs:
+                 print(log["message"])
+
+      result = fal_client.subscribe(
+          "fal-ai/z-image/turbo/image-to-image",
+          arguments={
+              "prompt": "A young Asian woman with long, vibrant purple hair stands on a sunlit sandy beach, posing confidently with her left hand resting on her hip. She gazes directly at the camera with a neutral expression. A sleek black ribbon bow is tied neatly on the right side of her head, just above her ear. She wears a flowing white cotton dress with a fitted bodice and a flared skirt that reaches mid-calf, slightly lifted by a gentle sea breeze. The beach behind her features fine, pale golden sand with subtle footprints, leading to calm turquoise waves under a clear blue sky with soft, wispy clouds. The lighting is natural daylight, casting soft shadows to her left, indicating late afternoon sun. The horizon line is visible in the background, with a faint silhouette of distant dunes. Her skin tone is fair with a natural glow, and her facial features are delicately defined. The composition is centered on her figure, framed from mid-thigh up, with shallow depth of field blurring the distant waves slightly.",
+              "image_url": "https://storage.googleapis.com/falserverless/example_inputs/z-image-turbo-i2i-input.png"
+          },
+          with_logs=True,
+          on_queue_update=on_queue_update,
+      )
+      print(result)
+      ```
+
+      ```javascript title="JavaScript" theme={null}
+      import { fal } from "@fal-ai/client";
+
+      const result = await fal.subscribe("fal-ai/z-image/turbo/image-to-image", {
+        input: {
+            prompt: "A young Asian woman with long, vibrant purple hair stands on a sunlit sandy beach, posing confidently with her left hand resting on her hip. She gazes directly at the camera with a neutral expression. A sleek black ribbon bow is tied neatly on the right side of her head, just above her ear. She wears a flowing white cotton dress with a fitted bodice and a flared skirt that reaches mid-calf, slightly lifted by a gentle sea breeze. The beach behind her features fine, pale golden sand with subtle footprints, leading to calm turquoise waves under a clear blue sky with soft, wispy clouds. The lighting is natural daylight, casting soft shadows to her left, indicating late afternoon sun. The horizon line is visible in the background, with a faint silhouette of distant dunes. Her skin tone is fair with a natural glow, and her facial features are delicately defined. The composition is centered on her figure, framed from mid-thigh up, with shallow depth of field blurring the distant waves slightly.",
+            image_url: "https://storage.googleapis.com/falserverless/example_inputs/z-image-turbo-i2i-input.png"
+          },
+        logs: true,
+        onQueueUpdate: (update) => {
+          if (update.status === "IN_PROGRESS") {
+            update.logs.map((log) => log.message).forEach(console.log);
+          }
+        },
+      });
+      console.log(result.data);
+      console.log(result.requestId);
+      ```
+
+      ```bash title="cURL" theme={null}
+      curl --request POST \
+        --url https://fal.run/fal-ai/z-image/turbo/image-to-image \
+        --header "Authorization: Key $FAL_KEY" \
+        --header "Content-Type: application/json" \
+        --data '{
+        "prompt": "A young Asian woman with long, vibrant purple hair stands on a sunlit sandy beach, posing confidently with her left hand resting on her hip. She gazes directly at the camera with a neutral expression. A sleek black ribbon bow is tied neatly on the right side of her head, just above her ear. She wears a flowing white cotton dress with a fitted bodice and a flared skirt that reaches mid-calf, slightly lifted by a gentle sea breeze. The beach behind her features fine, pale golden sand with subtle footprints, leading to calm turquoise waves under a clear blue sky with soft, wispy clouds. The lighting is natural daylight, casting soft shadows to her left, indicating late afternoon sun. The horizon line is visible in the background, with a faint silhouette of distant dunes. Her skin tone is fair with a natural glow, and her facial features are delicately defined. The composition is centered on her figure, framed from mid-thigh up, with shallow depth of field blurring the distant waves slightly.",
+        "image_url": "https://storage.googleapis.com/falserverless/example_inputs/z-image-turbo-i2i-input.png"
+      }'
+      ```
+    </CodeGroup>
+
+    ### Input Schema
+
+    <ParamField body="prompt" type="string" required>
+      The prompt to generate an image from.
+    </ParamField>
+
+    <ParamField body="image_size" type="ImageSize | Enum" default="auto">
+      The size of the generated image. Default value: `auto`
+
+      Possible values: `square_hd`, `square`, `portrait_4_3`, `portrait_16_9`, `landscape_4_3`, `landscape_16_9`, `auto`
+    </ParamField>
+
+    <ParamField body="num_inference_steps" type="integer" default="8">
+      The number of inference steps to perform. Default value: `8`
+
+      Range: `1` to `8`
+    </ParamField>
+
+    <ParamField body="seed" type="integer">
+      The same seed and the same prompt given to the same version of the model
+      will output the same image every time.
+    </ParamField>
+
+    <ParamField body="sync_mode" type="boolean" default="false">
+      If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+    </ParamField>
+
+    <ParamField body="num_images" type="integer" default="1">
+      The number of images to generate. Default value: `1`
+
+      Range: `1` to `4`
+    </ParamField>
+
+    <ParamField body="enable_safety_checker" type="boolean" default="true">
+      If set to true, the safety checker will be enabled. Default value: `true`
+    </ParamField>
+
+    <ParamField body="output_format" type="OutputFormatEnum" default="png">
+      The format of the generated image. Default value: `"png"`
+
+      Possible values: `jpeg`, `png`, `webp`
+    </ParamField>
+
+    <ParamField body="acceleration" type="AccelerationEnum" default="regular">
+      The acceleration level to use. Default value: `"regular"`
+
+      Possible values: `none`, `regular`, `high`
+    </ParamField>
+
+    <ParamField body="enable_prompt_expansion" type="boolean" default="false">
+      Whether to enable prompt expansion. Note: this will increase the price by 0.0025 credits per request.
+    </ParamField>
+
+    <ParamField body="image_url" type="string" required>
+      URL of Image for Image-to-Image generation.
+    </ParamField>
+
+    <ParamField body="strength" type="float" default="0.6">
+      The strength of the image-to-image conditioning. Default value: `0.6`
+    </ParamField>
+
+    ### Output Schema
+
+    <ParamField body="images" type="list<ImageFile>" required>
+      The generated image files info.
+    </ParamField>
+
+    <ParamField body="timings" type="Timings" required>
+      The timings of the generation process.
+    </ParamField>
+
+    <ParamField body="seed" type="integer" required>
+      Seed of the generated Image. It will be the same value of the one passed in the input or the randomly generated that was used in case none was passed.
+    </ParamField>
+
+    <ParamField body="has_nsfw_concepts" type="list<boolean>" required>
+      Whether the generated images contain NSFW concepts.
+    </ParamField>
+
+    <ParamField body="prompt" type="string" required>
+      The prompt used for generating the image.
+    </ParamField>
+
+    ### Input Example
+
+    ```json theme={null}
+    {
+      "prompt": "A young Asian woman with long, vibrant purple hair stands on a sunlit sandy beach, posing confidently with her left hand resting on her hip. She gazes directly at the camera with a neutral expression. A sleek black ribbon bow is tied neatly on the right side of her head, just above her ear. She wears a flowing white cotton dress with a fitted bodice and a flared skirt that reaches mid-calf, slightly lifted by a gentle sea breeze. The beach behind her features fine, pale golden sand with subtle footprints, leading to calm turquoise waves under a clear blue sky with soft, wispy clouds. The lighting is natural daylight, casting soft shadows to her left, indicating late afternoon sun. The horizon line is visible in the background, with a faint silhouette of distant dunes. Her skin tone is fair with a natural glow, and her facial features are delicately defined. The composition is centered on her figure, framed from mid-thigh up, with shallow depth of field blurring the distant waves slightly.",
+      "image_size": "auto",
+      "num_inference_steps": 8,
+      "sync_mode": false,
+      "num_images": 1,
+      "enable_safety_checker": true,
+      "output_format": "png",
+      "acceleration": "regular",
+      "enable_prompt_expansion": false,
+      "image_url": "https://storage.googleapis.com/falserverless/example_inputs/z-image-turbo-i2i-input.png",
+      "strength": 0.6
+    }
+    ```
+
+    ### Output Example
+
+    ```json theme={null}
+    {
+      "images": [
+        {
+          "content_type": "image/png",
+          "height": 1728,
+          "url": "https://storage.googleapis.com/falserverless/example_outputs/z-image-turbo-i2i-output.png",
+          "width": 992
+        }
+      ],
+      "prompt": ""
+    }
+    ```
+  </Tab>
+
+  <Tab title="Lora">
+    **Endpoint:** `POST https://fal.run/fal-ai/z-image/turbo/image-to-image/lora`
+    **Endpoint ID:** `fal-ai/z-image/turbo/image-to-image/lora`
+
+    <Card title="Try it in the Playground" icon="play" href="https://fal.ai/models/fal-ai/z-image/turbo/image-to-image/lora/playground">
+      Run this model interactively with your own prompts.
+    </Card>
+
+    ### Quick Start
+
+    <CodeGroup>
+      ```python title="Python" theme={null}
+      import fal_client
+
+      def on_queue_update(update):
+          if isinstance(update, fal_client.InProgress):
+              for log in update.logs:
+                 print(log["message"])
+
+      result = fal_client.subscribe(
+          "fal-ai/z-image/turbo/image-to-image/lora",
+          arguments={
+              "prompt": "A young Asian woman with long, vibrant purple hair stands on a sunlit sandy beach, posing confidently with her left hand resting on her hip. She gazes directly at the camera with a neutral expression. A sleek black ribbon bow is tied neatly on the right side of her head, just above her ear. She wears a flowing white cotton dress with a fitted bodice and a flared skirt that reaches mid-calf, slightly lifted by a gentle sea breeze. The beach behind her features fine, pale golden sand with subtle footprints, leading to calm turquoise waves under a clear blue sky with soft, wispy clouds. The lighting is natural daylight, casting soft shadows to her left, indicating late afternoon sun. The horizon line is visible in the background, with a faint silhouette of distant dunes. Her skin tone is fair with a natural glow, and her facial features are delicately defined. The composition is centered on her figure, framed from mid-thigh up, with shallow depth of field blurring the distant waves slightly.",
+              "image_url": "https://storage.googleapis.com/falserverless/example_inputs/z-image-turbo-i2i-input.png"
+          },
+          with_logs=True,
+          on_queue_update=on_queue_update,
+      )
+      print(result)
+      ```
+
+      ```javascript title="JavaScript" theme={null}
+      import { fal } from "@fal-ai/client";
+
+      const result = await fal.subscribe("fal-ai/z-image/turbo/image-to-image/lora", {
+        input: {
+            prompt: "A young Asian woman with long, vibrant purple hair stands on a sunlit sandy beach, posing confidently with her left hand resting on her hip. She gazes directly at the camera with a neutral expression. A sleek black ribbon bow is tied neatly on the right side of her head, just above her ear. She wears a flowing white cotton dress with a fitted bodice and a flared skirt that reaches mid-calf, slightly lifted by a gentle sea breeze. The beach behind her features fine, pale golden sand with subtle footprints, leading to calm turquoise waves under a clear blue sky with soft, wispy clouds. The lighting is natural daylight, casting soft shadows to her left, indicating late afternoon sun. The horizon line is visible in the background, with a faint silhouette of distant dunes. Her skin tone is fair with a natural glow, and her facial features are delicately defined. The composition is centered on her figure, framed from mid-thigh up, with shallow depth of field blurring the distant waves slightly.",
+            image_url: "https://storage.googleapis.com/falserverless/example_inputs/z-image-turbo-i2i-input.png"
+          },
+        logs: true,
+        onQueueUpdate: (update) => {
+          if (update.status === "IN_PROGRESS") {
+            update.logs.map((log) => log.message).forEach(console.log);
+          }
+        },
+      });
+      console.log(result.data);
+      console.log(result.requestId);
+      ```
+
+      ```bash title="cURL" theme={null}
+      curl --request POST \
+        --url https://fal.run/fal-ai/z-image/turbo/image-to-image/lora \
+        --header "Authorization: Key $FAL_KEY" \
+        --header "Content-Type: application/json" \
+        --data '{
+        "prompt": "A young Asian woman with long, vibrant purple hair stands on a sunlit sandy beach, posing confidently with her left hand resting on her hip. She gazes directly at the camera with a neutral expression. A sleek black ribbon bow is tied neatly on the right side of her head, just above her ear. She wears a flowing white cotton dress with a fitted bodice and a flared skirt that reaches mid-calf, slightly lifted by a gentle sea breeze. The beach behind her features fine, pale golden sand with subtle footprints, leading to calm turquoise waves under a clear blue sky with soft, wispy clouds. The lighting is natural daylight, casting soft shadows to her left, indicating late afternoon sun. The horizon line is visible in the background, with a faint silhouette of distant dunes. Her skin tone is fair with a natural glow, and her facial features are delicately defined. The composition is centered on her figure, framed from mid-thigh up, with shallow depth of field blurring the distant waves slightly.",
+        "image_url": "https://storage.googleapis.com/falserverless/example_inputs/z-image-turbo-i2i-input.png"
+      }'
+      ```
+    </CodeGroup>
+
+    ### Input Schema
+
+    <ParamField body="prompt" type="string" required>
+      The prompt to generate an image from.
+    </ParamField>
+
+    <ParamField body="image_size" type="ImageSize | Enum" default="auto">
+      The size of the generated image. Default value: `auto`
+
+      Possible values: `square_hd`, `square`, `portrait_4_3`, `portrait_16_9`, `landscape_4_3`, `landscape_16_9`, `auto`
+    </ParamField>
+
+    <ParamField body="num_inference_steps" type="integer" default="8">
+      The number of inference steps to perform. Default value: `8`
+
+      Range: `1` to `8`
+    </ParamField>
+
+    <ParamField body="seed" type="integer">
+      The same seed and the same prompt given to the same version of the model
+      will output the same image every time.
+    </ParamField>
+
+    <ParamField body="sync_mode" type="boolean" default="false">
+      If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+    </ParamField>
+
+    <ParamField body="num_images" type="integer" default="1">
+      The number of images to generate. Default value: `1`
+
+      Range: `1` to `4`
+    </ParamField>
+
+    <ParamField body="enable_safety_checker" type="boolean" default="true">
+      If set to true, the safety checker will be enabled. Default value: `true`
+    </ParamField>
+
+    <ParamField body="output_format" type="OutputFormatEnum" default="png">
+      The format of the generated image. Default value: `"png"`
+
+      Possible values: `jpeg`, `png`, `webp`
+    </ParamField>
+
+    <ParamField body="acceleration" type="AccelerationEnum" default="regular">
+      The acceleration level to use. Default value: `"regular"`
+
+      Possible values: `none`, `regular`, `high`
+    </ParamField>
+
+    <ParamField body="enable_prompt_expansion" type="boolean" default="false">
+      Whether to enable prompt expansion. Note: this will increase the price by 0.0025 credits per request.
+    </ParamField>
+
+    <ParamField body="image_url" type="string" required>
+      URL of Image for Image-to-Image generation.
+    </ParamField>
+
+    <ParamField body="strength" type="float" default="0.6">
+      The strength of the image-to-image conditioning. Default value: `0.6`
+    </ParamField>
+
+    <ParamField body="loras" type="list<LoRAInput>" default="">
+      List of LoRA weights to apply (maximum 3).
+    </ParamField>
+
+    ### Output Schema
+
+    <ParamField body="images" type="list<ImageFile>" required>
+      The generated image files info.
+    </ParamField>
+
+    <ParamField body="timings" type="Timings" required>
+      The timings of the generation process.
+    </ParamField>
+
+    <ParamField body="seed" type="integer" required>
+      Seed of the generated Image. It will be the same value of the one passed in the input or the randomly generated that was used in case none was passed.
+    </ParamField>
+
+    <ParamField body="has_nsfw_concepts" type="list<boolean>" required>
+      Whether the generated images contain NSFW concepts.
+    </ParamField>
+
+    <ParamField body="prompt" type="string" required>
+      The prompt used for generating the image.
+    </ParamField>
+
+    ### Input Example
+
+    ```json theme={null}
+    {
+      "prompt": "A young Asian woman with long, vibrant purple hair stands on a sunlit sandy beach, posing confidently with her left hand resting on her hip. She gazes directly at the camera with a neutral expression. A sleek black ribbon bow is tied neatly on the right side of her head, just above her ear. She wears a flowing white cotton dress with a fitted bodice and a flared skirt that reaches mid-calf, slightly lifted by a gentle sea breeze. The beach behind her features fine, pale golden sand with subtle footprints, leading to calm turquoise waves under a clear blue sky with soft, wispy clouds. The lighting is natural daylight, casting soft shadows to her left, indicating late afternoon sun. The horizon line is visible in the background, with a faint silhouette of distant dunes. Her skin tone is fair with a natural glow, and her facial features are delicately defined. The composition is centered on her figure, framed from mid-thigh up, with shallow depth of field blurring the distant waves slightly.",
+      "image_size": "auto",
+      "num_inference_steps": 8,
+      "sync_mode": false,
+      "num_images": 1,
+      "enable_safety_checker": true,
+      "output_format": "png",
+      "acceleration": "regular",
+      "enable_prompt_expansion": false,
+      "image_url": "https://storage.googleapis.com/falserverless/example_inputs/z-image-turbo-i2i-input.png",
+      "strength": 0.6,
+      "loras": []
+    }
+    ```
+
+    ### Output Example
+
+    ```json theme={null}
+    {
+      "images": [
+        {
+          "content_type": "image/png",
+          "height": 1728,
+          "url": "https://storage.googleapis.com/falserverless/example_outputs/z-image-turbo-i2i-output.png",
+          "width": 992
+        }
+      ],
+      "prompt": ""
+    }
+    ```
+  </Tab>
+</Tabs>
+
+Tongyi-MAI's Z-Image Turbo delivers image-to-image generation at \$0.005 per megapixel through a 6-billion parameter architecture. Trading raw parameter count for inference optimization, this model processes transformations in 8 steps or fewer while maintaining commercial-grade output quality. Built for developers who need cost-effective image modification at scale without sacrificing control over the transformation process.
+
+**Built for:** Product variant generation | Style transfer workflows | Rapid prototyping iterations
+
+***
+
+## Performance That Scales
+
+At \$0.005 per megapixel, Z-Image Turbo positions 10-15x more cost-effectively than premium image generation alternatives while maintaining the flexibility of adjustable inference steps.
+
+| Metric                 | Result                                                                               | Context                                                          |
+| :--------------------- | :----------------------------------------------------------------------------------- | :--------------------------------------------------------------- |
+| **Inference Steps**    | 1-8 steps                                                                            | Configurable via API, default 8 steps balances quality and speed |
+| **Cost per Megapixel** | \$0.005                                                                              | 200 megapixels per \$1.00 on fal                                 |
+| **Batch Size**         | Up to 4 images                                                                       | Per request via `num_images` parameter                           |
+| **Strength Range**     | 0.0-1.0                                                                              | Default 0.6, lower values preserve more source structure         |
+| **Related Endpoints**  | [Z-Image Turbo LoRA](https://fal.ai/models/fal-ai/z-image/turbo/image-to-image/lora) | LoRA variant for custom style training                           |
+
+***
+
+## Image Transformation With Strength Control
+
+Z-Image Turbo uses a diffusion-based architecture optimized for image-to-image conditioning, where you provide both a reference image and a text prompt to guide the transformation. Unlike pure text-to-image models that start from noise, this approach preserves structural elements from your input while applying the changes you specify.
+
+**What this means for you:**
+
+* **Adjustable transformation intensity:** Control how much the output diverges from your source image via the strength parameter (0-1 range), letting you dial in anything from subtle refinements to dramatic reimaginings
+* **Multi-image batch processing:** Generate up to 4 variations per request, useful for A/B testing different prompt variations or exploring creative options without separate API calls
+* **Flexible resolution handling:** Auto-sizing adapts to your input dimensions, with support for custom image sizes to match your workflow requirements
+* **Accelerated inference options:** Three acceleration levels (none, regular, high) let you trade generation time for cost based on your use case, prototype fast, then refine at full quality
+
+***
+
+## Technical Specifications
+
+| Spec               | Details                                              |
+| :----------------- | :--------------------------------------------------- |
+| **Architecture**   | Z-Image Turbo                                        |
+| **Input Formats**  | Image URL (JPEG, PNG, WebP, GIF, AVIF) + text prompt |
+| **Output Formats** | JPEG, PNG, WebP (configurable via `output_format`)   |
+| **Model Size**     | 6B parameters                                        |
+| **License**        | Commercial use enabled                               |
+
+[API Documentation](https://fal.ai/models/fal-ai/z-image/turbo/image-to-image/api) | [Quickstart Guide](https://docs.fal.ai/model-apis/quickstart) | [Pricing](https://fal.ai/pricing)
+
+***
+
+## How It Stacks Up
+
+**Z-Image Turbo LoRA** – Z-Image Turbo provides the base transformation engine at \$0.005/megapixel, while the [LoRA variant](https://fal.ai/models/fal-ai/z-image/turbo/image-to-image/lora) adds custom style training capabilities for specialized visual treatments. The LoRA endpoint trades base model simplicity for fine-tuned control when you need consistent brand aesthetics or specific artistic styles across multiple generations.
+
+**FASHN Virtual Try-On V1.5** – Z-Image Turbo handles general-purpose image transformation with flexible prompt control for \$0.005/megapixel. [FASHN](https://fal.ai/models/fal-ai/fashn/tryon/v1.5) specializes in garment placement and fit visualization for e-commerce workflows where product accuracy matters more than creative flexibility.
+
+**Image Editing endpoints (Age Progression, Wojak Style)** – Z-Image Turbo offers broad transformation flexibility through natural language prompts, while [specialized editing endpoints](https://fal.ai/models/fal-ai/image-editing/age-progression) provide single-function transformations optimized for specific use cases. Choose Z-Image Turbo when you need multi-purpose image modification without switching between task-specific models.
+
+## Related
+
+* [Z-Image Turbo](/docs/model-api-reference/image-generation-api/z-image-turbo) — Image Generation
+* [Z Image Base](/docs/model-api-reference/image-generation-api/z-image-base) — Image Generation
+* [Z Image Base (LoRA)](/docs/model-api-reference/image-generation-api/z-image-base-lora) — Image Generation
+* [Z-Image Turbo Seamless Tiling](/docs/model-api-reference/image-generation-api/z-image-turbo-seamless-tiling) — Image Generation
+
+## Limitations
+
+* `image_size` restricted to: `square_hd`, `square`, `portrait_4_3`, `portrait_16_9`, `landscape_4_3`, `landscape_16_9`, `auto`
+* `num_inference_steps` range: 1 to 8
+* `num_images` range: 1 to 4
+* `output_format` restricted to: `jpeg`, `png`, `webp`
+* `acceleration` restricted to: `none`, `regular`, `high`
+* Content moderation via safety checker
+
+
