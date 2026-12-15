@@ -753,14 +753,20 @@ function vision() {
 async function writer() {
     $('writeTitle').textContent = 'Write ' + count + ' ' + mode + ' prompt' + (count > 1 ? 's' : '');
     $('writer').showModal();
+    $('populate').disabled = true;
     $('writeStatus').textContent = 'Loading models…';
     try {
         if (!models.length) {
             models = await api(base + '/models');
             $('llm').replaceChildren(...models.map((m) => new Option(m.name + (m.vision ? ' · Vision' : ''), m.id)));
             const last = localStorage.getItem('localStudioLLM');
+            if (!models.length) {
+                $('writeStatus').textContent = 'No prompt models with “latest” in their name are available.';
+                return;
+            }
             if (models.some((m) => m.id === last)) $('llm').value = last;
         }
+        $('populate').disabled = false;
         vision();
         $('writeStatus').textContent = '';
     } catch (e) {

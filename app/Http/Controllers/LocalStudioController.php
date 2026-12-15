@@ -44,7 +44,9 @@ class LocalStudioController extends Controller
 
     public function models(LocalStudioPrompts $service)
     {
-        return $service->models();
+        return collect($service->models())
+            ->filter(fn ($model) => stripos($model['name'], 'latest') !== false)
+            ->values()->all();
     }
 
     public function prompts(Project $project, Request $request, LocalStudioPrompts $service)

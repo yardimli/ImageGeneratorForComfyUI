@@ -225,7 +225,15 @@ class LocalStudioTest extends TestCase
     public function test_prompt_writer_and_gallery_settings(): void
     {
         $id = $this->upload();
-        Storage::disk('local')->put('temp/openrouter_models.json', json_encode(['data' => [['id' => 'vision', 'architecture' => ['input_modalities' => ['image']]]]]));
+        Storage::disk('local')->put('temp/openrouter_models.json', json_encode(['data' => [
+            ['id' => 'other-latest', 'name' => 'Older model'],
+            ['id' => 'vision', 'name' => 'Vision Latest', 'architecture' => ['input_modalities' => ['image']]],
+            ['id' => 'chat', 'name' => 'Latest Chat'],
+            ['id' => 'basic', 'name' => 'Basic (latest)'],
+        ]]));
+        $this->getJson('/local-studio/models')->assertOk()->assertJsonCount(3)
+            ->assertJsonPath('0.id', 'basic')->assertJsonPath('1.id', 'chat')
+            ->assertJsonPath('2.id', 'vision')->assertJsonPath('2.vision', true);
         Http::fake(['https://openrouter.ai/api/v1/chat/completions' => Http::response(['choices' => [['message' => ['content' => '{"prompts":["A","B"]}']]]]),
             'https://api.replicate.com/v1/models/test/model/predictions' => Http::response(['id' => 'pred']),
             'https://api.replicate.com/v1/predictions/pred' => Http::response(['status' => 'succeeded', 'output' => 'https://out.test/image']),
