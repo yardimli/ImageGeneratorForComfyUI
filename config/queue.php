@@ -34,6 +34,14 @@ return [
             'driver' => 'sync',
         ],
 
+        'local-studio' => [
+            'driver' => 'database',
+            'table' => 'local_studio_queue',
+            'queue' => 'local-studio',
+            'retry_after' => 360,
+            'after_commit' => false,
+        ],
+
         'database' => [
             'driver' => 'database',
             'table' => 'jobs',

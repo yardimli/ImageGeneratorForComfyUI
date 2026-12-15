@@ -1,0 +1,747 @@
+const $ = (id) => document.getElementById(id);
+const root = $('vs'),
+    base = root.dataset.url,
+    project = root.dataset.id,
+    url = base + '/' + project;
+const csrf = document.querySelector('meta[name=csrf-token]').content;
+const el = (tag, text, cls) => {
+    const node = document.createElement(tag);
+    if (text != null) node.textContent = text;
+    if (cls) node.className = cls;
+    return node;
+};
+async function api(path, method = 'GET', body) {
+    const form = body instanceof FormData;
+    const response = await fetch(path, {
+        method,
+        headers: {
+            Accept: 'application/json',
+            'X-CSRF-TOKEN': csrf,
+            ...(!form && body ? { 'Content-Type': 'application/json' } : {}),
+        },
+        body: form ? body : JSON.stringify(body),
+    });
+    if (response.status === 204) return;
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data)
+        throw new Error(
+            Object.values(data?.errors || {})
+                .flat()
+                .join(' ') ||
+                (response.status >= 500
+                    ? 'Service unavailable. Check the connection and try again.'
+                    : data?.message || 'Request failed.'),
+        );
+    return data;
+}
+function message(text = '') {
+    const target = $('picker')?.open ? $('pickStatus') : $('message') || $('notice');
+    target.hidden = !text;
+    target.textContent = text;
+}
+function button(label, action, cls) {
+    const node = el('button', label, cls);
+    node.type = 'button';
+    node.onclick = async () => {
+        node.disabled = true;
+        try {
+            await action();
+        } catch (e) {
+            message(e.message);
+        } finally {
+            node.disabled = false;
+        }
+    };
+    return node;
+}
+function dialog(rename) {
+    $('projectTitle').textContent = rename ? 'Rename project' : 'New project';
+    $('projectName').value = rename ? $('projects').selectedOptions[0].textContent : '';
+    $('newForm').onsubmit = async (e) => {
+        e.preventDefault();
+        e.submitter.disabled = true;
+        try {
+            const saved = await api(rename ? url : base, rename ? 'PATCH' : 'POST', { name: $('projectName').value });
+            location.href = base + '?project=' + saved.id;
+        } catch (error) {
+            $('nameError').textContent = error.message;
+            e.submitter.disabled = false;
+        }
+    };
+    $('projectDialog').showModal();
+}
+$('projects').onchange = (e) => (location.href = base + (e.target.value ? '?project=' + e.target.value : ''));
+$('create').onclick = () => dialog(false);
+if ($('start')) $('start').onclick = $('create').onclick;
+root.querySelectorAll('[data-close]').forEach((b) => (b.onclick = () => b.closest('dialog').close()));
+
+let catalog,
+    assets = [],
+    runs = [],
+    videoBusy = false,
+    mode = 'image',
+    count = 1,
+    refs = [],
+    frames = {},
+    picking,
+    models = [];
+let submitting = false,
+    requestId,
+    lastBody,
+    revision = 0;
+const engine = () => $('engine').value;
+const spec = () => catalog?.[mode === 'image' ? 'models' : 'videos'][engine()];
+const limit = () => (mode === 'video' ? spec()?.max_references || 0 : spec()?.edit ? 4 : 0);
+const asset = (id) => assets.find((a) => a.id === Number(id));
+const path = (id) => url + '/asset/' + id;
+const finished = (r) => ['completed', 'failed', 'cancelled'].includes(r.status);
+function media(a, player = false) {
+    const video = a.kind === 'video';
+    const item = el(video ? 'video' : 'img');
+    if (video) {
+        item.controls = true;
+        item.preload = 'metadata';
+    } else {
+        item.alt = a.name;
+        item.loading = player ? 'eager' : 'lazy';
+    }
+    item.src = path(a.id);
+    return item;
+}
+function promptValues() {
+    return [...$('prompts').querySelectorAll('textarea')].map((t) => t.value);
+}
+function prompts(n, values = promptValues()) {
+    count = n;
+    $('prompts').replaceChildren();
+    root.querySelectorAll('[data-count]').forEach((b) => b.classList.toggle('selected', Number(b.dataset.count) === n));
+    $('promptCount').textContent = n + (n === 1 ? ' prompt' : ' prompts');
+    for (let i = 0; i < n; i++) {
+        const label = el('label'),
+            row = el('div', '', 'vrow spread');
+        row.append(el('span', mode === 'video' ? 'Video prompt' : 'Prompt ' + (i + 1)));
+        const t = el('textarea');
+        t.required = true;
+        t.maxLength = 10000;
+        t.rows = n === 1 ? 6 : 3;
+        t.placeholder =
+            mode === 'video'
+                ? 'Describe movement, timing and camera direction…'
+                : spec().edit
+                  ? 'Describe the changes to the first image…'
+                  : 'Describe the image you want to create…';
+        t.value = values[i] || '';
+        if (mode === 'image' && count < 4)
+            row.append(button('Duplicate', () => prompts(count + 1, [...promptValues(), t.value])));
+        label.append(row, t);
+        $('prompts').append(label);
+    }
+    updateSubmit();
+}
+function updateSubmit() {
+    const busy = mode === 'video' && videoBusy;
+    $('submitRun').disabled = submitting || busy;
+    $('submitRun').textContent = submitting
+        ? 'Queueing…'
+        : busy
+          ? 'Video already in progress'
+          : mode === 'video'
+            ? 'Generate video'
+            : 'Generate ' + count + (count === 1 ? ' image' : ' images');
+}
+function control(key, s, value) {
+    const label = el('label', s.label);
+    const input = el(s.type === 'select' ? 'select' : 'input');
+    input.dataset.param = key;
+    if (s.type === 'select') {
+        for (const [id, text] of Object.entries(s.options)) input.add(new Option(text, id));
+        input.value = value ?? s.default;
+        if (input.selectedIndex < 0) input.selectedIndex = 0;
+    } else if (s.type === 'boolean') {
+        input.type = 'checkbox';
+        input.checked = value ?? s.default;
+    } else {
+        Object.assign(input, {
+            type: 'number',
+            min: s.min,
+            max: s.max,
+            step: s.step ?? 1,
+            value: value ?? s.default,
+            required: true,
+        });
+    }
+    label.append(input);
+    $('params').append(label);
+}
+function params() {
+    return Object.fromEntries(
+        [...$('params').querySelectorAll('[data-param]')].map((i) => [
+            i.dataset.param,
+            i.type === 'checkbox'
+                ? i.dataset.param === 'enhancer'
+                    ? i.checked
+                        ? 'on'
+                        : 'off'
+                    : i.checked
+                : i.type === 'number'
+                  ? i.valueAsNumber
+                  : i.value,
+        ]),
+    );
+}
+function changeModel(settings = {}) {
+    const s = spec();
+    $('params').replaceChildren();
+    if (mode === 'image') {
+        const select = (name, list, def) => ({
+            label: name,
+            type: 'select',
+            options: Object.fromEntries(list.map((x) => [x, x])),
+            default: def,
+        });
+        control(
+            'resolution',
+            select('Resolution', s.resolutions, s.defaultResolution || s.resolutions[0]),
+            settings.resolution,
+        );
+        control(
+            'aspect_ratio',
+            select('Aspect ratio', s.edit ? ['Source', ...catalog.ratios] : catalog.ratios, s.edit ? 'Source' : '1:1'),
+            settings.aspect_ratio,
+        );
+        control('enhancer', { label: 'Prompt enhancer', type: 'boolean' }, settings.enhancer !== 'off');
+    } else for (const [k, v] of Object.entries(s.parameters)) control(k, v, settings[k]);
+    refs = refs.slice(0, limit());
+    $('hint').textContent =
+        mode === 'video'
+            ? 'One active video per account.'
+            : s.edit
+              ? 'The first image is edited. Selecting another ratio center-crops it.'
+              : 'Text to image uses prompts only.';
+    renderInputs();
+    prompts(count);
+}
+function switchMode(next, id, settings, keep = false) {
+    mode = next;
+    if (!keep) {
+        refs = [];
+        frames = {};
+    }
+    count = 1;
+    $('batch').hidden = mode === 'video';
+    root.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('selected', b.dataset.mode === mode));
+    $('engine').replaceChildren();
+    const group = mode === 'video' ? catalog.videos : catalog.models;
+    for (const [key, m] of Object.entries(group))
+        $('engine').add(new Option((m.name || m.label).replace('ComfyUI · ', ''), key));
+    if (group[id]) $('engine').value = id;
+    changeModel(settings);
+}
+function renderInputs() {
+    $('frames').hidden = mode !== 'video';
+    $('frames').replaceChildren();
+    if (mode === 'video')
+        for (const key of ['first', 'last']) {
+            if (key === 'last' && !spec().supports_last_frame) continue;
+            const box = el('div'),
+                pick = button(key === 'first' ? 'First frame' : 'Last frame', () => picker(key));
+            if (asset(frames[key])) {
+                pick.prepend(media(asset(frames[key])));
+                box.append(
+                    pick,
+                    button('Clear', () => {
+                        delete frames[key];
+                        renderInputs();
+                    }),
+                );
+            } else box.append(pick);
+            $('frames').append(box);
+        }
+    const add = button(limit() ? 'References · ' + refs.length + ' / ' + limit() : 'No additional references', () =>
+        picker('refs'),
+    );
+    add.disabled = !limit();
+    $('references').replaceChildren(add);
+    refs.forEach((id, i) => {
+        const row = el('div', '', 'ref');
+        row.append(el('strong', String(i + 1)), media(asset(id)));
+        const move = (delta) => {
+            refs.splice(i + delta, 0, refs.splice(i, 1)[0]);
+            renderInputs();
+        };
+        if (i) row.append(button('Earlier', () => move(-1)));
+        if (i < refs.length - 1) row.append(button('Later', () => move(1)));
+        row.append(
+            button('Remove', () => {
+                refs.splice(i, 1);
+                renderInputs();
+            }),
+        );
+        $('references').append(row);
+    });
+}
+function picker(target) {
+    picking = target;
+    $('picker').showModal();
+    $('sourceFilter').value = '';
+    message();
+    choices();
+}
+function choose(id) {
+    if (picking === 'refs') {
+        if (refs.includes(id)) refs = refs.filter((i) => i !== id);
+        else if (refs.length < limit()) refs.push(id);
+        else return message('The reference limit is ' + limit() + '.');
+    } else {
+        frames[picking] = id;
+        $('picker').close();
+    }
+    renderInputs();
+    choices();
+}
+function choices() {
+    $('pickTitle').textContent =
+        picking === 'refs' ? 'Project images · ' + refs.length + ' / ' + limit() : 'Select ' + picking + ' frame';
+    const grid = $('choices');
+    grid.replaceChildren();
+    for (const a of assets.filter(
+        (a) => a.kind !== 'video' && (!$('sourceFilter').value || a.kind === $('sourceFilter').value),
+    )) {
+        const pos = picking === 'refs' ? refs.indexOf(a.id) : frames[picking] === a.id ? 0 : -1;
+        const pick = button((pos >= 0 ? pos + 1 + ' · ' : '') + a.name, () => choose(a.id), pos >= 0 ? 'selected' : '');
+        pick.prepend(media(a));
+        const cell = el('div', '', 'choice');
+        cell.append(
+            pick,
+            button('Preview', () =>
+                preview(
+                    a,
+                    runs.find((r) => r.id === a.generation_id),
+                ),
+            ),
+        );
+        grid.append(cell);
+    }
+    if (!grid.childElementCount) grid.append(el('p', 'Upload a project image to get started.'));
+}
+async function resize(file) {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw Error('Choose a PNG, JPEG or WebP file.');
+    const bitmap = await createImageBitmap(file);
+    try {
+        const { width: w, height: h } = bitmap;
+        const mp = mode === 'image' && spec()?.edit ? spec().inputMP : 4;
+        const scale = Math.min(1, 2048 / Math.max(w, h), Math.sqrt((mp * 1048576) / (w * h)));
+        if (scale === 1 && file.size <= 20 * 1048576) return file;
+        const c = el('canvas');
+        c.width = Math.max(1, Math.floor(w * scale));
+        c.height = Math.max(1, Math.floor(h * scale));
+        const ctx = c.getContext('2d');
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(bitmap, 0, 0, c.width, c.height);
+        const blob = await new Promise((resolve) => c.toBlob(resolve, 'image/png'));
+        return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.png', { type: 'image/png' });
+    } finally {
+        bitmap.close();
+    }
+}
+async function upload(files) {
+    const target = $('picker').open ? picking : null;
+    if (target && files.length > (target === 'refs' ? limit() - refs.length : 1))
+        return message('Select fewer files or remove a reference first.');
+    try {
+        for (const file of [...files]) {
+            message('Uploading ' + file.name + '…');
+            const data = new FormData();
+            data.append('image', await resize(file));
+            const a = await api(url + '/upload', 'POST', data);
+            revision++;
+            assets.unshift(a);
+            if (target && $('picker').open && picking === target) choose(a.id);
+        }
+        message();
+        await refresh();
+        if ($('picker').open) choices();
+    } catch (e) {
+        message(e.message);
+    } finally {
+        $('files').value = '';
+    }
+}
+function meta(a, r) {
+    return [
+        a.width ? a.width + ' × ' + a.height : null,
+        r?.parameters.resolution,
+        r?.parameters.aspect_ratio,
+        r?.parameters.seconds ? r.parameters.seconds + ' s' : null,
+        r && r.kind !== 'upscaled' ? 'Seed ' + r.seed : null,
+        new Date(a.created_at).toLocaleString(),
+    ]
+        .filter(Boolean)
+        .join(' · ');
+}
+function preview(a, r) {
+    $('previewName').textContent = a.name;
+    $('large').replaceChildren(media(a, true));
+    $('details').textContent = meta(a, r) + '\n' + (r?.prompt || '');
+    $('preview').showModal();
+}
+function reuse(r) {
+    if (!catalog || !(catalog.models[r.engine] || catalog.videos[r.engine]))
+        throw Error('The generation model is unavailable.');
+    refs = r.inputs.references.filter((id) => asset(id));
+    frames = { first: asset(r.inputs.first)?.id, last: asset(r.inputs.last)?.id };
+    switchMode(r.kind, r.engine, r.parameters, true);
+    $('seed').value = r.seed;
+    prompts(1, [r.prompt]);
+    $('compose').scrollIntoView({ block: 'nearest' });
+    message(refs.length === r.inputs.references.length ? '' : 'Some references were deleted. Select replacements.');
+}
+async function task(path, body = {}) {
+    await api(url + path, 'POST', body);
+    await refresh();
+}
+function runCard(r) {
+    const card = el('article'),
+        row = el('div', '', 'vrow');
+    const name = catalog?.models[r.engine]?.name || catalog?.videos[r.engine]?.label || r.engine;
+    card.append(
+        el('strong', name),
+        el('small', '#' + r.id + ' · Batch ' + r.batch_id + ' · ' + new Date(r.created_at).toLocaleString()),
+        el(
+            'h2',
+            r.status === 'paused'
+                ? 'Transfer paused'
+                : r.cancel_requested && !finished(r)
+                  ? 'Cancelling…'
+                  : r.status + (r.position ? ' · Queue #' + r.position : ''),
+        ),
+        el('p', r.prompt),
+    );
+    if (!finished(r)) {
+        const progress = el('progress');
+        progress.max = 100;
+        if (r.progress) progress.value = r.progress;
+        card.append(progress);
+        if (r.status === 'paused') row.append(button('Resume', () => task('/run/' + r.id + '/resume')));
+        if (r.kind !== 'upscaled' && !r.cancel_requested)
+            row.append(button('Cancel', () => task('/run/' + r.id + '/cancel')));
+    } else if (r.kind !== 'upscaled' && catalog) {
+        if (r.status !== 'completed') row.append(button('Retry', () => task('/run/' + r.id + '/retry')));
+        row.append(button('Reuse settings', () => reuse(r)));
+    }
+    if (r.error) card.append(el('p', r.error, 'danger'));
+    card.append(row);
+    return card;
+}
+function result(a, r) {
+    const card = el('article'),
+        row = el('div', '', 'vrow');
+    const link = el('a', 'Download');
+    link.href = path(a.id) + '?download=1';
+    const open = button('Preview', () => preview(a, r), 'thumb');
+    if (a.kind === 'video') card.append(media(a));
+    else {
+        open.replaceChildren(media(a));
+        card.append(open);
+    }
+    card.append(el('strong', a.name), el('small', meta(a, r)));
+    if (r) card.append(el('p', r.prompt));
+    if (a.kind !== 'video' && catalog) {
+        const edit = () => {
+            if (mode !== 'image' || !spec().edit) {
+                const id = engine().replace(/_t2i$/, '_edit');
+                switchMode(
+                    'image',
+                    catalog.models[id]?.edit ? id : Object.keys(catalog.models).find((k) => catalog.models[k].edit),
+                );
+            }
+        };
+        row.append(
+            button('Edit', () => {
+                edit();
+                refs = [a.id];
+                renderInputs();
+                prompts(1, ['']);
+                $('prompts').querySelector('textarea').focus();
+            }),
+            button('Use reference', () => {
+                edit();
+                if (!refs.includes(a.id) && refs.length < limit()) refs.push(a.id);
+                else message('Already selected or reference limit reached.');
+                renderInputs();
+            }),
+            button('Create video', () => {
+                switchMode('video');
+                frames.first = a.id;
+                renderInputs();
+                prompts(1, ['']);
+            }),
+        );
+    }
+    if (a.kind === 'image')
+        row.append(
+            button(
+                'Upscale',
+                async () => {
+                    if (confirm('Upscale with your Gallery settings on Replicate? Provider charges may apply.'))
+                        await task('/asset/' + a.id + '/upscale');
+                },
+                'ai',
+            ),
+        );
+    if (r && r.kind !== 'upscaled' && catalog)
+        row.append(
+            button('Reuse settings', () => reuse(r)),
+            button('Regenerate', async () => {
+                if (!confirm('Queue a new render with a random seed?')) return;
+                reuse(r);
+                if (refs.length !== r.inputs.references.length || (r.inputs.last && !frames.last))
+                    throw Error('Replace deleted references before regenerating.');
+                $('seed').value = '';
+                $('compose').requestSubmit();
+            }),
+            button('Copy prompt', async () => {
+                await navigator.clipboard.writeText(r.prompt);
+                message('Prompt copied.');
+            }),
+        );
+    row.append(
+        link,
+        button(
+            'Delete',
+            async () => {
+                if (!confirm('Remove this file from the project?')) return;
+                await api(path(a.id), 'DELETE');
+                refs = refs.filter((id) => id !== a.id);
+                for (const k of Object.keys(frames)) if (frames[k] === a.id) delete frames[k];
+                await refresh();
+                if (catalog) renderInputs();
+            },
+            'danger',
+        ),
+    );
+    const secondary = el('details'),
+        actions = el('div', '', 'vrow');
+    secondary.append(el('summary', 'More actions'), actions);
+    for (const child of [...row.children]) {
+        if (!['Edit', 'Create video', 'Upscale', 'Download'].includes(child.textContent)) actions.append(child);
+    }
+    card.append(row);
+    if (actions.childElementCount) card.append(secondary);
+    return card;
+}
+function render() {
+    const filter = $('filter').value,
+        grid = el('div');
+    grid.id = 'grid';
+    const byId = new Map(runs.map((r) => [r.id, r]));
+    for (const r of runs)
+        if (filter === 'history' || (r.status !== 'completed' && (!filter || filter === r.kind)))
+            grid.append(runCard(r));
+    for (const a of assets) if (!filter || filter === a.kind) grid.append(result(a, byId.get(a.generation_id)));
+    if (!grid.childElementCount) {
+        const intro = el('div', '', 'intro');
+        intro.append(
+            el('small', 'LOCAL STUDIO'),
+            el('h2', filter ? 'No matching results' : 'Your first render starts here'),
+            el('p', 'Write a prompt or upload an image to use in this project.'),
+            button('＋ Upload image', () => $('files').click(), 'primary'),
+        );
+        grid.append(intro);
+        intro.style.gridColumn = '1 / -1';
+    }
+    $('results').replaceChildren(grid);
+    $('archive').hidden = !assets.length;
+    $('summary').textContent = assets.length + ' files · ' + runs.length + ' runs';
+    $('storageState').textContent = videoBusy ? 'Video in progress' : '';
+    $('queue').textContent =
+        runs.filter((r) => !finished(r)).length +
+        ' active · ' +
+        runs.filter((r) => r.status === 'completed').length +
+        ' completed · ' +
+        runs.filter((r) => r.status === 'failed').length +
+        ' failed';
+    updateSubmit();
+}
+async function refresh() {
+    const ticket = ++revision;
+    try {
+        const data = await api(url);
+        if (ticket !== revision) return;
+        const same =
+            JSON.stringify([runs, assets, videoBusy]) === JSON.stringify([data.runs, data.assets, data.videoBusy]);
+        runs = data.runs;
+        assets = data.assets;
+        videoBusy = data.videoBusy;
+        if (!same || !$('grid')) render();
+    } catch (e) {
+        message(e.message);
+    }
+}
+async function generate(e) {
+    e.preventDefault();
+    if (submitting) return;
+    const body = {
+        engine: engine(),
+        version: spec().version,
+        parameters: params(),
+        references: refs,
+        prompts: promptValues(),
+        seed: $('seed').value || null,
+        ...(mode === 'video' ? frames : {}),
+    };
+    if (spec().edit && !refs.length) return message('Choose an edit source first.');
+    if (mode === 'video' && !frames.first) return message('Select a first frame.');
+    const json = JSON.stringify(body);
+    if (lastBody !== json) {
+        requestId = crypto.randomUUID();
+        lastBody = json;
+    }
+    submitting = true;
+    updateSubmit();
+    message();
+    try {
+        await task('/generate', { ...body, request_id: requestId });
+        lastBody = null;
+        $('filter').value = '';
+        render();
+        $('results').scrollTop = 0;
+    } catch (error) {
+        message(error.message);
+    } finally {
+        submitting = false;
+        updateSubmit();
+    }
+}
+const selectedImages = () => [...new Set([frames.first, ...refs, frames.last].filter(Boolean))];
+function vision() {
+    $('includeRefs').disabled = !models.find((m) => m.id === $('llm').value)?.vision || !selectedImages().length;
+    if ($('includeRefs').disabled) $('includeRefs').checked = false;
+}
+async function writer() {
+    $('writeTitle').textContent = 'Write ' + count + ' ' + mode + ' prompt' + (count > 1 ? 's' : '');
+    $('writer').showModal();
+    $('writeStatus').textContent = 'Loading models…';
+    try {
+        if (!models.length) {
+            models = await api(base + '/models');
+            $('llm').replaceChildren(...models.map((m) => new Option(m.name + (m.vision ? ' · Vision' : ''), m.id)));
+            const last = localStorage.getItem('localStudioLLM');
+            if (models.some((m) => m.id === last)) $('llm').value = last;
+        }
+        vision();
+        $('writeStatus').textContent = '';
+    } catch (e) {
+        $('writeStatus').textContent = e.message;
+    }
+}
+async function write(e) {
+    e.preventDefault();
+    $('populate').disabled = true;
+    $('writeStatus').textContent = 'Drafting prompts…';
+    try {
+        const model = $('llm').value;
+        localStorage.setItem('localStudioLLM', model);
+        const data = await api(url + '/prompts', 'POST', {
+            model,
+            count,
+            kind: mode,
+            instructions: $('instructions').value,
+            settings: $('includeSettings').checked ? JSON.stringify({ engine: engine(), ...params() }) : null,
+            references: $('includeRefs').checked ? selectedImages() : [],
+        });
+        if ($('writer').open) {
+            prompts(count, data.prompts);
+            $('writer').close();
+        }
+    } catch (error) {
+        $('writeStatus').textContent = error.message;
+    } finally {
+        $('populate').disabled = false;
+    }
+}
+async function init() {
+    $('rename').onclick = () => dialog(true);
+    $('deleteProject').onclick = async () => {
+        if (confirm('Delete this project, its files and all generation history?')) {
+            try {
+                await api(url, 'DELETE');
+                location.href = base;
+            } catch (e) {
+                message(e.message);
+            }
+        }
+    };
+    $('filter').onchange = render;
+    $('refresh').onclick = refresh;
+    $('upload').onclick = $('pickUpload').onclick = () => $('files').click();
+    $('files').onchange = (e) => upload(e.target.files);
+    $('sourceFilter').onchange = choices;
+    $('preview').onclose = () => $('large').replaceChildren();
+    document.addEventListener('paste', (e) => {
+        if (e.clipboardData.files.length && !$('writer').open) {
+            e.preventDefault();
+            upload(e.clipboardData.files);
+        }
+    });
+    for (const area of [root, $('picker')]) {
+        area.ondragover = (e) => e.preventDefault();
+        area.ondrop = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            upload(e.dataTransfer.files);
+        };
+    }
+    $('paste').onclick = async () => {
+        try {
+            const items = await navigator.clipboard.read(),
+                files = [];
+            for (const item of items) {
+                const type = item.types.find((t) => t.startsWith('image/'));
+                if (type) files.push(new File([await item.getType(type)], 'clipboard.png', { type }));
+            }
+            if (!files.length) return message('No image on clipboard.');
+            await upload(files);
+        } catch {
+            message('Paste with Ctrl+V or ⌘V.');
+        }
+    };
+    $('compose').onsubmit = generate;
+    $('assist').onclick = writer;
+    $('llm').onchange = vision;
+    $('write').onsubmit = write;
+    $('engine').onchange = () => changeModel();
+    root.querySelectorAll('[data-count]').forEach((b) => (b.onclick = () => prompts(Number(b.dataset.count))));
+    root.querySelectorAll('[data-mode]').forEach(
+        (b) =>
+            (b.onclick = () => {
+                if (catalog && b.dataset.mode !== mode) switchMode(b.dataset.mode);
+            }),
+    );
+    await refresh();
+    try {
+        catalog = await api(base + '/catalog');
+        switchMode('image');
+        $('controls').disabled = false;
+        render();
+        const last = runs.find((r) => r.kind !== 'upscaled' && (catalog.models[r.engine] || catalog.videos[r.engine]));
+        if (last) {
+            reuse(last);
+            $('seed').value = '';
+            const batch = runs
+                .filter((r) => r.batch_id === last.batch_id)
+                .reverse()
+                .slice(0, last.kind === 'video' ? 1 : 4);
+            prompts(
+                batch.length,
+                batch.map((r) => r.prompt),
+            );
+        }
+    } catch (e) {
+        message('Model catalog unavailable. ' + e.message);
+    }
+    setInterval(() => {
+        if (!document.hidden && (videoBusy || runs.some((r) => !finished(r)))) refresh();
+    }, 6000);
+}
+if (project) init();

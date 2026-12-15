@@ -3,91 +3,18 @@
 	namespace App\Http\Controllers;
 
 	use App\Models\Prompt;
-	use App\Models\UserUpscaleSetting; // Import
-	use App\Models\UpscaleModel; // Import
 	use App\Support\ImageUrl;
-	use GuzzleHttp\Client;
 	use Illuminate\Http\Request;
-	use Illuminate\Support\Facades\Http;
 	use Illuminate\Support\Facades\Log;
 	use Illuminate\Support\Facades\Storage;
-	use Rolandstarke\Thumbnail\Facades\Thumbnail;
 
 	class UpscaleAndNotesController extends Controller
 	{
 
 		public function upscaleImage(Request $request, Prompt $prompt)
 		{
-// MODIFICATION START: Fetch user settings
-			$userSetting = UserUpscaleSetting::where('user_id', auth()->id())
-				->where('is_active', true)
-				->with('model')
-				->first();
-
-			if ($userSetting) {
-				$model = $userSetting->model;
-				$input = $userSetting->settings;
-				$version = $model->replicate_version_id;
-
-// Map the image URL to the specific key required by the model (image vs img)
-				$input[$model->image_input_key] = $request->filename;
-			} else {
-// Fallback to default High Res ControlNet if no settings found
-				$version = "4af11083a13ebb9bf97a88d7906ef21cf79d1f2e5fa9d87b70739ce6b8113d29";
-				$input = [
-					"hdr" => 0.1,
-					"image" => $request->filename,
-					"prompt" => "4k, enhance, high detail",
-					"creativity" => 0.3,
-					"guess_mode" => true,
-					"resolution" => 2560,
-					"resemblance" => 1,
-					"guidance_scale" => 5,
-					"negative_prompt" => ""
-				];
-			}
-// MODIFICATION END
-
-			Log::info("Upscaling with version: " . $version);
-			Log::info("Input parameters: " . json_encode($input));
-
-			$client = new Client();
-
-// MODIFICATION START: Handle Model-based URLs vs Version-based URLs
-// If the version string contains a slash (e.g. "topazlabs/image-upscale"), it's a model identifier.
-// Otherwise, it's a specific version hash.
-			if (str_contains($version, '/')) {
-				$apiUrl = "https://api.replicate.com/v1/models/{$version}/predictions";
-				$payload = [
-					"input" => $input
-				];
-			} else {
-				$apiUrl = 'https://api.replicate.com/v1/predictions';
-				$payload = [
-					"version" => $version,
-					"input" => $input
-				];
-			}
-
-			$response = $client->post($apiUrl, [
-				'headers' => [
-					'Authorization' => 'Bearer ' . env('REPLICATE_API_TOKEN'),
-					'Content-Type' => 'application/json',
-				],
-				'json' => $payload
-			]);
-// MODIFICATION END
-
-			$body = $response->getBody();
-			$content = $body->getContents();
-
-
-			$upscale_result = $content ?? '{"result":"Error or no result"}';
-			$json_result = json_decode($upscale_result, true);
-
-			if ($upscale_result === '{"result":"Error or no result"}') {
-				return response()->json(['message' => 'Error or no result from the upscale API.']);
-			}
+            $json_result = app(\App\Services\ImageUpscaleService::class)->submit(auth()->id(),$request->filename);
+            $upscale_result = json_encode($json_result, JSON_THROW_ON_ERROR);
 
 // Assuming the response has a result URL or some indication of the upscale result
 			$prompt->upscale_result = $upscale_result;
@@ -104,13 +31,7 @@
 // ... rest of the file remains unchanged
 		public function checkUpscaleStatusOperation(Prompt $prompt, $prediction_id)
 		{
-			$response = Http::withHeaders([
-				'Authorization' => 'Bearer ' . env('REPLICATE_API_TOKEN'),
-				'Content-Type' => 'application/json',
-			])->get("https://api.replicate.com/v1/predictions/{$prediction_id}");
-
-			$body = $response->json();
-			Log::info($body);
+			$body = app(\App\Services\ImageUpscaleService::class)->status($prediction_id);
 
 			if ($body['status'] === 'succeeded') {
 				if (!isset($body['output'])) { // Changed from checking output[0] to output generally first

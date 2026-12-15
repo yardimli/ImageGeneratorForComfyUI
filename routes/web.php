@@ -280,3 +280,4 @@
 	});
 
 require __DIR__.'/vector.php';
+require __DIR__.'/local-studio.php';
