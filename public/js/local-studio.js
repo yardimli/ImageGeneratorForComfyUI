@@ -107,7 +107,7 @@ function media(a, player = false) {
     }
     if (!video && !player) {
         item.addEventListener('load', scheduleUsage, { once: true });
-        item.src = path(a.id) + '/thumbnail';
+        item.src = path(a.id) + '/thumbnail?v=jpg';
     } else item.src = path(a.id);
     return item;
 }

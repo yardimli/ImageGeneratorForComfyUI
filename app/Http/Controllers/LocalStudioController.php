@@ -98,7 +98,7 @@ class LocalStudioController extends Controller
     {
         $asset = $project->assets()->findOrFail($id);
 
-        return response()->file($files->thumbnail($asset), ['Content-Type' => 'image/png',
+        return response()->file($files->thumbnail($asset), ['Content-Type' => 'image/jpeg',
             'Cache-Control' => 'private, max-age=86400', 'X-Content-Type-Options' => 'nosniff']);
     }
 
@@ -131,7 +131,7 @@ class LocalStudioController extends Controller
 
             return $asset->path;
         });
-        Storage::disk('local')->delete([$path, $files->thumbnailPath($path)]);
+        Storage::disk('local')->delete([$path, $files->thumbnailPath($path), $path.'.thumb-400.png']);
 
         return response()->noContent();
     }

@@ -35,7 +35,7 @@
                 @foreach($projects->take(8) as $item)
                     <a href="?project={{ $item->id }}">
                         @if($item->preview_id)
-                            <img loading="lazy" alt="" src="{{ route('local.index',[],false) }}/{{ $item->id }}/asset/{{ $item->preview_id }}/thumbnail">
+                            <img loading="lazy" alt="" src="{{ route('local.index',[],false) }}/{{ $item->id }}/asset/{{ $item->preview_id }}/thumbnail?v=jpg">
                         @else <span class="blank">◇</span> @endif
                         <strong>{{ $item->name }}</strong><small>{{ $item->updated_at->diffForHumans() }}</small>
                     </a>

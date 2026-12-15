@@ -161,14 +161,14 @@ class LocalStudioFiles
 
             return false;
         }
-        Storage::disk('local')->delete([$asset->path, $this->thumbnailPath($asset->path)]);
+        Storage::disk('local')->delete([$asset->path, $this->thumbnailPath($asset->path), $asset->path.'.thumb-400.png']);
 
         return true;
     }
 
     public function thumbnailPath(string $path): string
     {
-        return $path.'.thumb-400.png';
+        return $path.'.thumb-400.jpg';
     }
 
     public function thumbnail(LocalStudioAsset $asset): string
@@ -190,14 +190,14 @@ class LocalStudioFiles
         };
         abort_unless($original, 422);
         $thumb = imagecreatetruecolor(400, $height);
-        imagealphablending($thumb, false);
-        imagesavealpha($thumb, true);
+        // Flatten transparency onto white for JPEG previews.
+        imagefill($thumb, 0, 0, imagecolorallocate($thumb, 255, 255, 255));
         imagecopyresampled($thumb, $original, 0, 0, 0, 0, 400, $height, imagesx($original), imagesy($original));
         unset($original);
         // Publish only a complete thumbnail, including when several tabs request it together.
         $temp = tempnam(dirname($target), '.thumb-');
         try {
-            if (! imagepng($thumb, $temp) || ! filesize($temp)) {
+            if (! imagejpeg($thumb, $temp, 85) || ! filesize($temp)) {
                 throw new \RuntimeException('Cannot encode thumbnail.');
             }
             if (PHP_OS_FAMILY !== 'Windows') {
@@ -211,6 +211,8 @@ class LocalStudioFiles
                 @unlink($temp);
             }
         }
+
+        Storage::disk('local')->delete($asset->path.'.thumb-400.png');
 
         return $target;
     }
