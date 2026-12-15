@@ -220,6 +220,12 @@ class LocalStudioTest extends TestCase
         $this->assertSame('completed', Run::first()->status);
         $this->assertSame(1, $submitted);
         $this->assertDatabaseHas('local_studio_assets', ['mime' => 'video/mp4']);
+        $video = LocalStudioProject::first()->assets()->where('kind', 'video')->firstOrFail()->file();
+        $this->assertSame($bytes, file_get_contents($video));
+        if (PHP_OS_FAMILY !== 'Windows') {
+            $this->assertSame(0660, fileperms($video) & 0777);
+            $this->assertSame(02770, fileperms(dirname($video)) & 02777);
+        }
     }
 
     public function test_prompt_writer_and_gallery_settings(): void

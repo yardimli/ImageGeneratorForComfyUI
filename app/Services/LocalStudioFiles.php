@@ -24,19 +24,8 @@ class LocalStudioFiles
             abort_unless(in_array($mime, ['image/png', 'image/jpeg', 'image/webp']) && $info[0] * $info[1] <= 64000000, 422, 'Invalid or oversized image.');
         }
         $ext = ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/webp' => 'webp', 'video/mp4' => 'mp4'][$mime];
-        if ($kind === 'video') {
-            $this->directory($project);
-            $path = $project->folder().'/'.Str::uuid().'.mp4';
-            $handle = fopen($source, 'rb');
-            try {
-                throw_unless(Storage::disk('local')->put($path, $handle), new \RuntimeException('Cannot store project file.'));
-            } finally {
-                fclose($handle);
-            }
-        } else {
-            $stem = $this->imageStem($project, $run, $name, $info[0], $info[1]);
-            $path = $this->writeImage($project, $source, $stem, $ext);
-        }
+        $stem = $kind === 'video' ? (string) Str::uuid() : $this->imageStem($project, $run, $name, $info[0], $info[1]);
+        $path = $this->writeFile($project, $source, $stem, $ext);
         try {
             return DB::transaction(function () use ($run, $project, $path, $kind, $name, $info, $mime) {
                 if ($run) {
@@ -85,6 +74,21 @@ class LocalStudioFiles
         return $prefix.'-'.$model.'-'.$suffix;
     }
 
+    private function share(string $path, int $mode): void
+    {
+        if (PHP_OS_FAMILY === 'Windows') {
+            return;
+        }
+        $group = config('local-studio.group');
+        if ($group && ! chgrp($path, $group)) {
+            throw new \RuntimeException('Cannot set Local Studio storage group.');
+        }
+        // Changing group can clear setgid. Restore it last on directories.
+        if (! chmod($path, $mode)) {
+            throw new \RuntimeException('Cannot set Local Studio permissions.');
+        }
+    }
+
     private function directory(LocalStudioProject $project): string
     {
         $root = Storage::disk('local')->path('local-studio');
@@ -95,9 +99,7 @@ class LocalStudioFiles
                 continue;
             }
             if (@mkdir($path, 02770)) {
-                if (PHP_OS_FAMILY !== 'Windows') {
-                    chmod($path, 02770);
-                }
+                $this->share($path, 02770);
             } elseif (! is_dir($path)) {
                 throw new \RuntimeException('Cannot create Local Studio directory.');
             }
@@ -106,7 +108,7 @@ class LocalStudioFiles
         return $dir;
     }
 
-    private function writeImage(LocalStudioProject $project, string $source, string $stem, string $ext): string
+    private function writeFile(LocalStudioProject $project, string $source, string $stem, string $ext): string
     {
         $dir = $this->directory($project);
         for ($i = 0; ; $i++) {
@@ -119,7 +121,7 @@ class LocalStudioFiles
             }
             clearstatcache(true, $dest);
             if (! file_exists($dest)) {
-                throw new \RuntimeException('Cannot write Local Studio image.');
+                throw new \RuntimeException('Cannot write Local Studio file.');
             }
         }
         try {
@@ -127,7 +129,7 @@ class LocalStudioFiles
                 $in = fopen($source, 'rb');
                 try {
                     if (stream_copy_to_stream($in, $out) !== filesize($source) || ! fflush($out)) {
-                        throw new \RuntimeException('Incomplete image write.');
+                        throw new \RuntimeException('Incomplete Local Studio file write.');
                     }
                 } finally {
                     fclose($in);
@@ -135,9 +137,7 @@ class LocalStudioFiles
             } finally {
                 fclose($out);
             }
-            if (PHP_OS_FAMILY !== 'Windows') {
-                chmod($dest, 0660);
-            }
+            $this->share($dest, 0660);
         } catch (\Throwable $error) {
             @unlink($dest);
             throw $error;
@@ -154,7 +154,7 @@ class LocalStudioFiles
         $project = LocalStudioProject::findOrFail($asset->project_id);
         $run = $asset->generation_id ? $project->generations()->find($asset->generation_id) : null;
         $stem = $this->imageStem($project, $run, $asset->name, $asset->width, $asset->height);
-        $path = $this->writeImage($project, $asset->file(), $stem, pathinfo($asset->path, PATHINFO_EXTENSION));
+        $path = $this->writeFile($project, $asset->file(), $stem, pathinfo($asset->path, PATHINFO_EXTENSION));
         $updated = LocalStudioAsset::whereKey($asset->id)->where('path', $asset->path)->update(['path' => $path]);
         if (! $updated) {
             Storage::disk('local')->delete($path);
@@ -200,9 +200,7 @@ class LocalStudioFiles
             if (! imagejpeg($thumb, $temp, 85) || ! filesize($temp)) {
                 throw new \RuntimeException('Cannot encode thumbnail.');
             }
-            if (PHP_OS_FAMILY !== 'Windows') {
-                chmod($temp, 0660);
-            }
+            $this->share($temp, 0660);
             if (! @rename($temp, $target) && ! is_readable($target)) {
                 throw new \RuntimeException('Cannot publish thumbnail.');
             }
