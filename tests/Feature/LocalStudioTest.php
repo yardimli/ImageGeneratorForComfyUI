@@ -53,6 +53,63 @@ class LocalStudioTest extends TestCase
         return $this->postJson($this->url.'/upload', ['image' => UploadedFile::fake()->image('in.png', 80, 40)])->assertCreated()->json('id');
     }
 
+    public function test_thumbnail_is_lazy_private_and_counted_with_original(): void
+    {
+        $upload = UploadedFile::fake()->image('portrait.png', 900, 1200);
+        $id = $this->postJson($this->url.'/upload', ['image' => $upload])->assertCreated()->json('id');
+        $asset = LocalStudioProject::first()->assets()->findOrFail($id);
+        $thumb = $asset->file().'.thumb-400.png';
+        $this->assertFileDoesNotExist($thumb);
+        $this->assertSame(filesize($asset->file()), $this->getJson($this->url.'/usage')->assertOk()->json('project_bytes'));
+        $route = $this->url.'/asset/'.$id.'/thumbnail';
+        $this->get($route)->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->assertSame([400, 533], array_slice(getimagesize($thumb), 0, 2));
+        touch($thumb, 1234567890);
+        $this->get($route)->assertOk();
+        clearstatcache();
+        $this->assertSame(1234567890, filemtime($thumb));
+        $this->assertSame([900, 1200], array_slice(getimagesize($asset->file()), 0, 2));
+        $usage = $this->getJson($this->url.'/usage')->assertOk()->json();
+        $this->assertSame(filesize($asset->file()) + filesize($thumb), $usage['project_bytes']);
+        $this->assertGreaterThan(0, $usage['free_bytes']);
+        $owner = auth()->user();
+        $this->actingAs(User::factory()->create());
+        $this->get($route)->assertNotFound();
+        $this->getJson($this->url.'/usage')->assertNotFound();
+        $this->actingAs($owner);
+        $this->deleteJson($this->url.'/asset/'.$id)->assertNoContent();
+        $this->assertFileDoesNotExist($thumb);
+        $this->assertFileDoesNotExist($asset->file());
+    }
+
+    public function test_generated_names_and_safe_legacy_rename(): void
+    {
+        $project = LocalStudioProject::first();
+        $project->update(['name' => 'Moon Garden']);
+        $data = $this->payload();
+        $data['engine'] = 'minimax_h3_image_t2i';
+        $data['parameters']['aspect_ratio'] = '3:4';
+        $this->catalog['models'][$data['engine']] = $this->catalog['models']['text'];
+        $this->catalog['ratios'][] = '3:4';
+        Http::fake([$this->hub.'/catalog' => Http::response($this->catalog)]);
+        $this->postJson($this->url.'/generate', $data)->assertCreated();
+        $files = app(\App\Services\LocalStudioFiles::class);
+        $image = UploadedFile::fake()->image('test.png', 768, 1024);
+        $stem = 'moon-garden-minimax-h3-t2i-1k-3x4';
+        foreach (Run::orderBy('id')->get() as $i => $run) {
+            $asset = $files->store($project, $image->getRealPath(), 'image', 'Test', $run);
+            $this->assertSame($stem.($i ? '-'.$i : '').'.png', basename($asset->path));
+        }
+        $legacy = $project->folder().'/'.Str::uuid().'.png';
+        Storage::disk('local')->move($asset->path, $legacy);
+        $asset->update(['path' => $legacy]);
+        $this->artisan('local-studio:rename-images')->assertSuccessful();
+        $this->artisan('local-studio:rename-images')->assertSuccessful();
+        $this->assertSame($stem.'-3.png', basename($asset->fresh()->path));
+        $this->get($this->url.'/asset/'.$asset->id.'?download=1')->assertDownload($stem.'-3.png');
+        $this->assertSame($image->getContent(), file_get_contents($asset->fresh()->file()));
+    }
+
     public function test_projects_files_and_references_are_private(): void
     {
         $this->get('/local-studio?project=1')->assertOk()->assertSee('Project results');

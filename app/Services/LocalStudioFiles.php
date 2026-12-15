@@ -24,12 +24,18 @@ class LocalStudioFiles
             abort_unless(in_array($mime, ['image/png', 'image/jpeg', 'image/webp']) && $info[0] * $info[1] <= 64000000, 422, 'Invalid or oversized image.');
         }
         $ext = ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/webp' => 'webp', 'video/mp4' => 'mp4'][$mime];
-        $path = $project->folder().'/'.Str::uuid().'.'.$ext;
-        $handle = fopen($source, 'rb');
-        try {
-            throw_unless(Storage::disk('local')->put($path, $handle), new \RuntimeException('Cannot store project file.'));
-        } finally {
-            fclose($handle);
+        if ($kind === 'video') {
+            $this->directory($project);
+            $path = $project->folder().'/'.Str::uuid().'.mp4';
+            $handle = fopen($source, 'rb');
+            try {
+                throw_unless(Storage::disk('local')->put($path, $handle), new \RuntimeException('Cannot store project file.'));
+            } finally {
+                fclose($handle);
+            }
+        } else {
+            $stem = $this->imageStem($project, $run, $name, $info[0], $info[1]);
+            $path = $this->writeImage($project, $source, $stem, $ext);
         }
         try {
             return DB::transaction(function () use ($run, $project, $path, $kind, $name, $info, $mime) {
@@ -48,6 +54,182 @@ class LocalStudioFiles
             Storage::disk('local')->delete($path);
             throw $e;
         }
+    }
+
+    private function imageStem(LocalStudioProject $project, ?LocalStudioGeneration $run, string $name, int $w, int $h): string
+    {
+        $prefix = substr(Str::slug($project->name), 0, 65) ?: 'project-'.$project->id;
+        $params = $run?->parameters ?? [];
+        $model = $run?->engine ?? 'upload-'.pathinfo($name, PATHINFO_FILENAME);
+        if ($run?->kind === 'upscaled') {
+            $source = $project->assets()->find($run->inputs['source'] ?? null);
+            $original = $source?->generation_id ? $project->generations()->find($source->generation_id) : null;
+            $model = ($original?->engine ?? 'image').'-upscaled';
+            $params = $original?->parameters ?? [];
+            unset($params['resolution']);
+        }
+        $model = str_replace(['ideogram_', 'minimax_h3_image_'], ['ideogram-4-6-', 'minimax-h3-'], $model);
+        $model = substr(Str::slug(str_replace('_', '-', $model)), 0, 45) ?: 'image';
+        $size = strtolower(str_replace(' ', '', $params['resolution'] ?? (max($w, $h).'px')));
+        $ratio = $params['aspect_ratio'] ?? 'Source';
+        if ($ratio === 'Source') {
+            $a = $w;
+            $b = $h;
+            while ($b) {
+                [$a,$b] = [$b, $a % $b];
+            }
+            $ratio = ($w / $a).'x'.($h / $a);
+        }
+        $suffix = preg_replace('/[^a-z0-9.x-]/', '', $size.'-'.str_replace(':', 'x', $ratio));
+
+        return $prefix.'-'.$model.'-'.$suffix;
+    }
+
+    private function directory(LocalStudioProject $project): string
+    {
+        $root = Storage::disk('local')->path('local-studio');
+        $dir = Storage::disk('local')->path($project->folder());
+        // Inherit the shared storage group for both the queue and PHP-FPM.
+        foreach ([$root, $dir] as $path) {
+            if (is_dir($path)) {
+                continue;
+            }
+            if (@mkdir($path, 02770)) {
+                if (PHP_OS_FAMILY !== 'Windows') {
+                    chmod($path, 02770);
+                }
+            } elseif (! is_dir($path)) {
+                throw new \RuntimeException('Cannot create Local Studio directory.');
+            }
+        }
+
+        return $dir;
+    }
+
+    private function writeImage(LocalStudioProject $project, string $source, string $stem, string $ext): string
+    {
+        $dir = $this->directory($project);
+        for ($i = 0; ; $i++) {
+            $file = $stem.($i ? '-'.$i : '').'.'.$ext;
+            $dest = $dir.'/'.$file;
+            // Exclusive creation prevents two workers in the same batch from overwriting each other.
+            $out = @fopen($dest, 'xb');
+            if ($out) {
+                break;
+            }
+            clearstatcache(true, $dest);
+            if (! file_exists($dest)) {
+                throw new \RuntimeException('Cannot write Local Studio image.');
+            }
+        }
+        try {
+            try {
+                $in = fopen($source, 'rb');
+                try {
+                    if (stream_copy_to_stream($in, $out) !== filesize($source) || ! fflush($out)) {
+                        throw new \RuntimeException('Incomplete image write.');
+                    }
+                } finally {
+                    fclose($in);
+                }
+            } finally {
+                fclose($out);
+            }
+            if (PHP_OS_FAMILY !== 'Windows') {
+                chmod($dest, 0660);
+            }
+        } catch (\Throwable $error) {
+            @unlink($dest);
+            throw $error;
+        }
+
+        return $project->folder().'/'.$file;
+    }
+
+    public function renameLegacy(LocalStudioAsset $asset): bool
+    {
+        if (! Str::isUuid(pathinfo($asset->path, PATHINFO_FILENAME)) || ! str_starts_with($asset->mime, 'image/')) {
+            return false;
+        }
+        $project = LocalStudioProject::findOrFail($asset->project_id);
+        $run = $asset->generation_id ? $project->generations()->find($asset->generation_id) : null;
+        $stem = $this->imageStem($project, $run, $asset->name, $asset->width, $asset->height);
+        $path = $this->writeImage($project, $asset->file(), $stem, pathinfo($asset->path, PATHINFO_EXTENSION));
+        $updated = LocalStudioAsset::whereKey($asset->id)->where('path', $asset->path)->update(['path' => $path]);
+        if (! $updated) {
+            Storage::disk('local')->delete($path);
+
+            return false;
+        }
+        Storage::disk('local')->delete([$asset->path, $this->thumbnailPath($asset->path)]);
+
+        return true;
+    }
+
+    public function thumbnailPath(string $path): string
+    {
+        return $path.'.thumb-400.png';
+    }
+
+    public function thumbnail(LocalStudioAsset $asset): string
+    {
+        abort_unless(str_starts_with($asset->mime, 'image/'), 404);
+        $target = Storage::disk('local')->path($this->thumbnailPath($asset->path));
+        if (is_readable($target)) {
+            return $target;
+        }
+        $source = $asset->file();
+        abort_unless(is_readable($source), 404);
+        $height = max(1, (int) round(400 * $asset->height / $asset->width));
+        abort_if($height > 16000, 422, 'Image is too tall for a preview.');
+        $original = match ($asset->mime) {
+            'image/png' => imagecreatefrompng($source),
+            'image/webp' => imagecreatefromwebp($source),
+            'image/jpeg' => imagecreatefromjpeg($source),
+            default => false,
+        };
+        abort_unless($original, 422);
+        $thumb = imagecreatetruecolor(400, $height);
+        imagealphablending($thumb, false);
+        imagesavealpha($thumb, true);
+        imagecopyresampled($thumb, $original, 0, 0, 0, 0, 400, $height, imagesx($original), imagesy($original));
+        unset($original);
+        // Publish only a complete thumbnail, including when several tabs request it together.
+        $temp = tempnam(dirname($target), '.thumb-');
+        try {
+            if (! imagepng($thumb, $temp) || ! filesize($temp)) {
+                throw new \RuntimeException('Cannot encode thumbnail.');
+            }
+            if (PHP_OS_FAMILY !== 'Windows') {
+                chmod($temp, 0660);
+            }
+            if (! @rename($temp, $target) && ! is_readable($target)) {
+                throw new \RuntimeException('Cannot publish thumbnail.');
+            }
+        } finally {
+            if (is_file($temp)) {
+                @unlink($temp);
+            }
+        }
+
+        return $target;
+    }
+
+    public function usage(LocalStudioProject $project): array
+    {
+        $disk = Storage::disk('local');
+        $dir = $disk->path($project->folder());
+        $bytes = 0;
+        if (is_dir($dir) && is_readable($dir)) {
+            foreach (new \FilesystemIterator($dir) as $entry) {
+                if ($entry->isFile() && ! $entry->isLink() && ! str_starts_with($entry->getFilename(), '.')) {
+                    $bytes += $entry->getSize();
+                }
+            }
+        }
+        $free = @disk_free_space(is_dir($dir) ? $dir : $disk->path(''));
+
+        return ['project_bytes' => $bytes, 'free_bytes' => $free === false ? null : $free];
     }
 
     public function reference(LocalStudioAsset $asset, int $mp, int $edge = 2048)

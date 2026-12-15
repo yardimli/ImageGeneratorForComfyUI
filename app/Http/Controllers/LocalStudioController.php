@@ -89,12 +89,25 @@ class LocalStudioController extends Controller
         return $files->store($project, $file->getRealPath(), 'upload', $file->getClientOriginalName());
     }
 
+    public function usage(Project $project, LocalStudioFiles $files)
+    {
+        return response()->json($files->usage($project))->header('Cache-Control', 'private, no-store');
+    }
+
+    public function thumbnail(Project $project, int $id, LocalStudioFiles $files)
+    {
+        $asset = $project->assets()->findOrFail($id);
+
+        return response()->file($files->thumbnail($asset), ['Content-Type' => 'image/png',
+            'Cache-Control' => 'private, max-age=86400', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
     public function file(Project $project, int $id, Request $request)
     {
         $asset = $project->assets()->findOrFail($id);
         $headers = ['Content-Type' => $asset->mime, 'Cache-Control' => 'private', 'X-Content-Type-Options' => 'nosniff'];
 
-        return $request->boolean('download') ? response()->download($asset->file(), 'studio-'.$id.'.'.pathinfo($asset->path, PATHINFO_EXTENSION), $headers)
+        return $request->boolean('download') ? response()->download($asset->file(), $asset->kind === 'video' ? 'studio-'.$id.'.mp4' : basename($asset->path), $headers)
             : response()->file($asset->file(), $headers);
     }
 
@@ -106,7 +119,7 @@ class LocalStudioController extends Controller
         return response()->file($asset->file(), ['Content-Type' => $asset->mime, 'Cache-Control' => 'private, no-store']);
     }
 
-    public function remove(Project $project, int $id)
+    public function remove(Project $project, int $id, LocalStudioFiles $files)
     {
         $path = DB::transaction(function () use ($project, $id) {
             Project::lockForUpdate()->findOrFail($project->id);
@@ -118,7 +131,7 @@ class LocalStudioController extends Controller
 
             return $asset->path;
         });
-        Storage::disk('local')->delete($path);
+        Storage::disk('local')->delete([$path, $files->thumbnailPath($path)]);
 
         return response()->noContent();
     }
@@ -131,7 +144,7 @@ class LocalStudioController extends Controller
         $zip = new \ZipArchive;
         abort_unless($zip->open($path, \ZipArchive::OVERWRITE) === true, 500);
         foreach ($assets as $asset) {
-            $zip->addFile($asset->file(), $asset->kind.'-'.$asset->id.'.'.pathinfo($asset->path, PATHINFO_EXTENSION));
+            $zip->addFile($asset->file(), $asset->kind === 'video' ? 'video-'.$asset->id.'.mp4' : basename($asset->path));
         }
         $zip->addFromString('history.json', $project->generations()->get()->toJson(JSON_PRETTY_PRINT));
         $zip->close();

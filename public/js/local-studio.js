@@ -105,7 +105,10 @@ function media(a, player = false) {
         item.alt = a.name;
         item.loading = player ? 'eager' : 'lazy';
     }
-    item.src = path(a.id);
+    if (!video && !player) {
+        item.addEventListener('load', scheduleUsage, { once: true });
+        item.src = path(a.id) + '/thumbnail';
+    } else item.src = path(a.id);
     return item;
 }
 function promptValues() {
@@ -367,22 +370,119 @@ async function upload(files) {
         $('files').value = '';
     }
 }
-function meta(a, r) {
-    return [
-        a.width ? a.width + ' × ' + a.height : null,
-        r?.parameters.resolution,
-        r?.parameters.aspect_ratio,
-        r?.parameters.seconds ? r.parameters.seconds + ' s' : null,
-        r && r.kind !== 'upscaled' ? 'Seed ' + r.seed : null,
-        new Date(a.created_at).toLocaleString(),
-    ]
-        .filter(Boolean)
-        .join(' · ');
+function ratioLabel(width, height) {
+    if (!width || !height) return '';
+    let a = width,
+        b = height;
+    while (b) [a, b] = [b, a % b];
+    return width / a + ':' + height / a;
+}
+
+// Match the image worker's aligned canvas while waiting for a result.
+// Video workflows specify a pixel budget. Read the exact size from the MP4 when available.
+function targetSize(r, source) {
+    const p = r.parameters;
+    const [w, h] =
+        p.aspect_ratio === 'Source' ? [source?.width, source?.height] : (p.aspect_ratio || '').split(':').map(Number);
+    if (!w || !h) return [];
+    const aspect = Math.min(4, Math.max(0.25, w / h));
+    if (p.megapixels) {
+        const pixels = p.megapixels * 1024 ** 2;
+        return [Math.round(Math.sqrt(pixels * aspect)), Math.round(Math.sqrt(pixels / aspect))];
+    }
+    const step = catalog?.models[r.engine]?.multiple;
+    if (!step || !p.resolution) return [];
+    if (p.resolution.endsWith('K')) {
+        const edge = parseInt(p.resolution) * 1024;
+        const short = Math.round((edge / step) * Math.min(aspect, 1 / aspect)) * step;
+        return aspect >= 1 ? [edge, short] : [short, edge];
+    }
+    const budget = (parseFloat(p.resolution) * 1024 ** 2) / step ** 2;
+    const idealHeight = Math.sqrt(budget / aspect);
+    let best = Infinity,
+        size = [];
+    for (let x = 1; x <= Math.ceil(Math.sqrt(budget * aspect)) + 3; x++) {
+        const end = Math.min(Math.floor(budget / x), Math.ceil(idealHeight) + 4);
+        for (let y = Math.max(1, Math.floor(idealHeight) - 4); y <= end; y++) {
+            const score = 2 * Math.log(x / y / aspect) ** 2 + (1 - (x * y) / budget) ** 2;
+            if (score < best) {
+                best = score;
+                size = [x * step, y * step];
+            }
+        }
+    }
+    return size;
+}
+
+function generationInfo(a, r, video) {
+    const info = el('dl', '', 'generation-info');
+    const p = r?.parameters || {};
+    const source = p.aspect_ratio === 'Source' ? asset(r.inputs.references[0]) : null;
+    const add = (label, value) => {
+        if (value == null || value === '') return;
+        const field = el('div');
+        field.append(el('dt', label), el('dd', value));
+        info.append(field);
+    };
+    function populate() {
+        info.replaceChildren();
+        const actual = a?.width || video?.videoWidth;
+        const [w, h] = actual ? [actual, a?.height || video.videoHeight] : r ? targetSize(r, source) : [];
+        const ratio =
+            p.aspect_ratio === 'Source'
+                ? ['Source', ratioLabel(source?.width || w, source?.height || h)].filter(Boolean).join(' · ')
+                : p.aspect_ratio || ratioLabel(w, h);
+        if (r && a)
+            add(
+                'Model',
+                catalog?.models[r.engine]?.name?.replace('ComfyUI · ', '') ||
+                    catalog?.videos[r.engine]?.label ||
+                    r.engine,
+            );
+        if (w && h) add(actual ? 'Resolution' : 'Estimated size', w + ' × ' + h + ' px');
+        add('Aspect ratio', ratio);
+        add('Preset', p.resolution || (p.megapixels ? p.megapixels + ' MP' : null));
+        if (w && h && (actual || !p.megapixels))
+            add(actual ? 'Pixel count' : 'Estimated pixels', Number(((w * h) / 1e6).toFixed(2)) + ' MP');
+        if (r?.kind === 'image')
+            add('Prompt enhancer', p.enhancer === 'on' ? 'On' : p.enhancer === 'off' ? 'Off' : 'Unknown');
+        if (p.seconds) add('Duration', p.seconds + ' s');
+        if (p.lightning != null) add('Fast mode', p.lightning ? 'On' : 'Off');
+        if (r?.inputs?.references?.length) add('References', r.inputs.references.length);
+        if (r?.seed != null && r.kind !== 'upscaled') add('Seed', r.seed);
+    }
+    populate();
+    if (video && !video.videoWidth) video.addEventListener('loadedmetadata', populate, { once: true });
+    return info;
+}
+
+function promptPanel(r) {
+    const panel = el('details', '', 'generation-prompt');
+    panel.dataset.run = r.id;
+    panel.append(el('summary', 'Prompt'), el('div', r.prompt));
+    return panel;
+}
+function appendDetails(container, a, r, video) {
+    container.append(generationInfo(a, r, video));
+    if (r?.prompt) container.append(promptPanel(r));
+}
+function zoom(actual) {
+    const viewport = $('large');
+    viewport.classList.toggle('actual', actual);
+    $('zoom').setAttribute('aria-pressed', String(actual));
+    $('zoom').title = actual ? 'Fit image in dialog' : 'View at actual size';
+    $('zoomLabel').textContent = actual ? 'Fit' : '100%';
+    viewport.scrollTo(0, 0);
+    $('preview').scrollTop = 0;
 }
 function preview(a, r) {
+    $('zoom').hidden = a.kind === 'video';
+    zoom(false);
     $('previewName').textContent = a.name;
-    $('large').replaceChildren(media(a, true));
-    $('details').textContent = meta(a, r) + '\n' + (r?.prompt || '');
+    const item = media(a, true);
+    $('large').replaceChildren(item);
+    $('details').replaceChildren(el('small', new Date(a.created_at).toLocaleString()));
+    appendDetails($('details'), a, r, a.kind === 'video' ? item : null);
     $('preview').showModal();
 }
 function reuse(r) {
@@ -400,7 +500,7 @@ async function task(path, body = {}) {
     await api(url + path, 'POST', body);
     await refresh();
 }
-function runCard(r) {
+function runCard(r, output) {
     const card = el('article'),
         row = el('div', '', 'vrow');
     const name = catalog?.models[r.engine]?.name || catalog?.videos[r.engine]?.label || r.engine;
@@ -415,8 +515,8 @@ function runCard(r) {
                   ? 'Cancelling…'
                   : r.status + (r.position ? ' · Queue #' + r.position : ''),
         ),
-        el('p', r.prompt),
     );
+    appendDetails(card, output, r);
     if (!finished(r)) {
         const progress = el('progress');
         progress.max = 100;
@@ -439,13 +539,14 @@ function result(a, r) {
     const link = el('a', 'Download');
     link.href = path(a.id) + '?download=1';
     const open = button('Preview', () => preview(a, r), 'thumb');
-    if (a.kind === 'video') card.append(media(a));
+    const video = a.kind === 'video' ? media(a) : null;
+    if (video) card.append(video);
     else {
         open.replaceChildren(media(a));
         card.append(open);
     }
-    card.append(el('strong', a.name), el('small', meta(a, r)));
-    if (r) card.append(el('p', r.prompt));
+    card.append(el('strong', a.name), el('small', new Date(a.created_at).toLocaleString()));
+    appendDetails(card, a, r, video);
     if (a.kind !== 'video' && catalog) {
         const edit = () => {
             if (mode !== 'image' || !spec().edit) {
@@ -534,10 +635,14 @@ function render() {
     const filter = $('filter').value,
         grid = el('div');
     grid.id = 'grid';
+    const expanded = new Set(
+        [...$('results').querySelectorAll('.generation-prompt[open]')].map((panel) => panel.dataset.run),
+    );
+    const outputs = new Map(assets.map((a) => [a.generation_id, a]));
     const byId = new Map(runs.map((r) => [r.id, r]));
     for (const r of runs)
         if (filter === 'history' || (r.status !== 'completed' && (!filter || filter === r.kind)))
-            grid.append(runCard(r));
+            grid.append(runCard(r, outputs.get(r.id)));
     for (const a of assets) if (!filter || filter === a.kind) grid.append(result(a, byId.get(a.generation_id)));
     if (!grid.childElementCount) {
         const intro = el('div', '', 'intro');
@@ -550,6 +655,7 @@ function render() {
         grid.append(intro);
         intro.style.gridColumn = '1 / -1';
     }
+    for (const panel of grid.querySelectorAll('.generation-prompt')) panel.open = expanded.has(panel.dataset.run);
     $('results').replaceChildren(grid);
     $('archive').hidden = !assets.length;
     $('summary').textContent = assets.length + ' files · ' + runs.length + ' runs';
@@ -563,6 +669,31 @@ function render() {
         ' failed';
     updateSubmit();
 }
+function space(bytes) {
+    if (bytes == null) return 'unavailable';
+    if (bytes > 0 && bytes < 0.01 * 1024 ** 2) return '<0.01 MB';
+    const gb = bytes >= 1024 ** 3;
+    return (
+        (bytes / (gb ? 1024 ** 3 : 1024 ** 2)).toLocaleString(undefined, { maximumFractionDigits: 2 }) +
+        (gb ? ' GB' : ' MB')
+    );
+}
+let usageTimer,
+    usageRequest = 0;
+function scheduleUsage() {
+    clearTimeout(usageTimer);
+    const ticket = ++usageRequest;
+    usageTimer = setTimeout(async () => {
+        try {
+            const usage = await api(url + '/usage');
+            if (ticket === usageRequest)
+                $('diskUsage').textContent =
+                    'Project ' + space(usage.project_bytes) + ' · Disk free ' + space(usage.free_bytes);
+        } catch {
+            if (ticket === usageRequest) $('diskUsage').textContent = 'Storage unavailable';
+        }
+    }, 350);
+}
 async function refresh() {
     const ticket = ++revision;
     try {
@@ -573,6 +704,7 @@ async function refresh() {
         runs = data.runs;
         assets = data.assets;
         videoBusy = data.videoBusy;
+        scheduleUsage();
         if (!same || !$('grid')) render();
     } catch (e) {
         message(e.message);
@@ -677,6 +809,7 @@ async function init() {
     $('upload').onclick = $('pickUpload').onclick = () => $('files').click();
     $('files').onchange = (e) => upload(e.target.files);
     $('sourceFilter').onchange = choices;
+    $('zoom').onclick = () => zoom(!$('large').classList.contains('actual'));
     $('preview').onclose = () => $('large').replaceChildren();
     document.addEventListener('paste', (e) => {
         if (e.clipboardData.files.length && !$('writer').open) {

@@ -12,6 +12,8 @@ Route::middleware('auth')->prefix('local-studio')->controller(Studio::class)->gr
     Route::get('{project}', 'show');
     Route::patch('{project}', 'rename');
     Route::delete('{project}', 'destroy');
+    Route::get('{project}/usage', 'usage');
+    Route::get('{project}/asset/{id}/thumbnail', 'thumbnail');
     Route::get('{project}/archive', 'archive');
     Route::post('{project}/upload', 'upload')->middleware('throttle:60,1');
     Route::get('{project}/asset/{id}', 'file');

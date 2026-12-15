@@ -35,7 +35,7 @@
                 @foreach($projects->take(8) as $item)
                     <a href="?project={{ $item->id }}">
                         @if($item->preview_id)
-                            <img loading="lazy" alt="" src="{{ route('local.index',[],false) }}/{{ $item->id }}/asset/{{ $item->preview_id }}">
+                            <img loading="lazy" alt="" src="{{ route('local.index',[],false) }}/{{ $item->id }}/asset/{{ $item->preview_id }}/thumbnail">
                         @else <span class="blank">◇</span> @endif
                         <strong>{{ $item->name }}</strong><small>{{ $item->updated_at->diffForHumans() }}</small>
                     </a>
@@ -74,7 +74,7 @@
                     </select><button id="upload">＋ Upload</button></div>
                 </div>
                 <div id="results"><p>Loading project…</p></div>
-                <div class="vfoot"><span id="queue" aria-live="polite"></span><button id="refresh">Refresh</button></div>
+                <div class="vfoot"><div class="usage"><span id="queue" aria-live="polite"></span><span id="diskUsage"></span></div><button id="refresh">Refresh</button></div>
             </section>
         </div>
         <input type="file" accept="image/png,image/jpeg,image/webp" multiple hidden id="files">
@@ -85,7 +85,20 @@
             <p>Drop files here or paste from your clipboard.</p><div id="choices"></div>
             <p id="pickStatus" role="status"></p>
         </dialog>
-        <dialog id="preview"><div class="vrow spread"><h2 id="previewName"></h2><button data-close>Close</button></div><div id="large"></div><div id="details"></div></dialog>
+        <dialog id="preview" aria-labelledby="previewName">
+            <div class="vrow preview-bar">
+                <button type="button" id="zoom" aria-controls="large" aria-pressed="false" title="View at actual size">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                        <circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6"/><path class="plus" d="M10 7v6"/>
+                    </svg>
+                    <span id="zoomLabel">100%</span>
+                </button>
+                <h2 id="previewName"></h2>
+                <button data-close>Close</button>
+            </div>
+            <div id="large" tabindex="0" aria-label="Image preview"></div>
+            <div id="details"></div>
+        </dialog>
         <dialog id="writer">
             <form id="write">
                 <div class="vrow spread"><h2 id="writeTitle"></h2><button type="button" data-close>Close</button></div>
