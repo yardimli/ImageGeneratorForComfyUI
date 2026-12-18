@@ -173,6 +173,11 @@ function control(key, s, value) {
             required: true,
         });
     }
+    if (mode === 'video' && key === 'aspect_ratio')
+        input.onchange = () => {
+            input.dataset.manual = '1';
+            frameRatio();
+        };
     label.append(input);
     $('params').append(label);
 }
@@ -191,6 +196,28 @@ function params() {
                   : i.value,
         ]),
     );
+}
+function frameRatio(match = false) {
+    if (mode !== 'video' || engine() !== 'fastvideo_h3') return;
+    const select = $('params').querySelector('[data-param="aspect_ratio"]');
+    const first = asset(frames.first);
+    const last = asset(frames.last);
+    const hints = ['One active video per account.'];
+    if (select && first?.width && first.height) {
+        const difference = (image, key) => {
+            const [w, h] = key.split(':').map(Number);
+            return Math.abs(Math.log((image.width * h) / (image.height * w)));
+        };
+        if (match && !select.dataset.manual) {
+            const keys = [...select.options].map((option) => option.value);
+            select.value = keys.sort((a, b) => difference(first, a) - difference(first, b))[0];
+        }
+        if (difference(first, select.value) > 0.03)
+            hints.push('The first frame will stretch to ' + select.value + '.');
+        if (last?.width && last.height && difference(last, select.value) > 0.03)
+            hints.push('The last frame will be center-cropped.');
+    }
+    $('hint').textContent = hints.join(' ');
 }
 function changeModel(settings = {}) {
     const s = spec();
@@ -221,7 +248,7 @@ function changeModel(settings = {}) {
             : s.edit
               ? 'The first image is edited. Selecting another ratio center-crops it.'
               : 'Text to image uses prompts only.';
-    renderInputs();
+    renderInputs(!settings.aspect_ratio);
     prompts(count);
 }
 function switchMode(next, id, settings, keep = false) {
@@ -240,7 +267,8 @@ function switchMode(next, id, settings, keep = false) {
     if (group[id]) $('engine').value = id;
     changeModel(settings);
 }
-function renderInputs() {
+function renderInputs(match = false) {
+    frameRatio(match);
     $('frames').hidden = mode !== 'video';
     $('frames').replaceChildren();
     if (mode === 'video')
@@ -299,7 +327,7 @@ function choose(id) {
         frames[picking] = id;
         $('picker').close();
     }
-    renderInputs();
+    renderInputs(picking === 'first');
     choices();
 }
 function choices() {
@@ -464,6 +492,20 @@ function promptPanel(r) {
 }
 function appendDetails(container, a, r, video) {
     container.append(generationInfo(a, r, video));
+    if (r?.kind === 'video') {
+        const strip = el('div', '', 'vrow');
+        for (const key of ['first', 'last']) {
+            const id = r.inputs?.[key];
+            if (!id) continue;
+            const label = key === 'first' ? 'First frame' : 'Last frame';
+            const image = asset(id);
+            const tile = el('div', label + ' #' + id, 'ref');
+            if (image) tile.prepend(media(image));
+            else tile.append(el('small', 'Removed'));
+            strip.append(tile);
+        }
+        container.append(strip);
+    }
     if (r?.prompt) container.append(promptPanel(r));
 }
 function zoom(actual) {
@@ -574,7 +616,7 @@ function result(a, r) {
             button('Create video', () => {
                 switchMode('video');
                 frames.first = a.id;
-                renderInputs();
+                renderInputs(true);
                 prompts(1, ['']);
             }),
         );

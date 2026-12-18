@@ -250,8 +250,15 @@ class LocalStudioTest extends TestCase
         DB::table('user_upscale_settings')->insert(['user_id' => auth()->id(), 'upscale_model_id' => 1, 'is_active' => true, 'settings' => '{"scale":3}']);
         LocalStudioProject::first()->assets()->update(['kind' => 'image']);
         $this->postJson($this->url.'/asset/'.$id.'/upscale')->assertCreated();
+        $this->freezeTime();
         app()->call([new SyncLocalStudio(1), 'handle']);
         Http::assertSent(fn ($r) => isset($r['input']['img']) && $r['input']['scale'] === 3 && str_contains($r['input']['img'], 'signature='));
+        $source = Http::recorded(fn ($r) => isset($r['input']['img']))->first()[0]['input']['img'];
+        $this->travel(86399)->seconds();
+        $this->get($source)->assertOk();
+        $this->travel(2)->seconds();
+        $this->get($source)->assertForbidden();
+        $this->travelBack();
         app()->call([new SyncLocalStudio(1), 'handle']);
         $this->assertDatabaseHas('local_studio_assets', ['kind' => 'upscaled']);
         $this->assertDatabaseCount('local_studio_assets', 2);

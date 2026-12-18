@@ -126,7 +126,7 @@ class SyncLocalStudio implements ShouldQueue
             if (! Generation::whereKey($run->id)->where('status', 'queued')->update(['status' => 'submitting'])) {
                 throw new \RuntimeException('Check previous submission.');
             }
-            $url = URL::temporarySignedRoute('local.upscale.source', now()->addHour(), ['run' => $run->id]);
+            $url = URL::temporarySignedRoute('local.upscale.source', now()->addHours(24), ['run' => $run->id]);
             $result = $service->submit($run->project->user_id, $url);
             throw_unless(! empty($result['id']), new \RuntimeException('Missing prediction ID.'));
             $run->update(['remote_id' => $result['id'], 'status' => 'running']);
