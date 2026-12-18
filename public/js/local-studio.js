@@ -575,11 +575,46 @@ function runCard(r, output) {
     card.append(row);
     return card;
 }
-function result(a, r) {
-    const card = el('article'),
-        row = el('div', '', 'vrow');
-    const link = el('a', 'Download');
-    link.href = path(a.id) + '?download=1';
+function appendUpscales(card, { latest, versions }) {
+    if (latest.status !== 'completed') {
+        const state = el('div', '', 'vrow');
+        state.setAttribute('role', 'status');
+        const label = { running: 'Upscaling…', submitting: 'Submitting upscale…', paused: 'Upscale paused' };
+        state.append(el('strong', label[latest.status] || 'Upscale ' + latest.status));
+        if (latest.status === 'paused') {
+            state.append(button('Resume', () => task('/run/' + latest.id + '/resume')));
+        } else if (!finished(latest)) {
+            const progress = el('progress');
+            progress.setAttribute('aria-label', 'Upscaling');
+            progress.max = 100;
+            if (latest.progress > 0) progress.value = latest.progress;
+            state.append(progress);
+        }
+        card.append(state);
+        if (latest.error) card.append(el('p', latest.error, 'danger'));
+    }
+    if (!versions.length) return;
+    const previous = el('details');
+    if (versions.length > 1) previous.append(el('summary', 'Previous upscales (' + (versions.length - 1) + ')'));
+    versions.forEach((asset, index) => {
+        const row = el('div', '', 'vrow');
+        const open = el('a', 'Open upscaled ↗', 'ai');
+        open.setAttribute('aria-label', 'Open ' + asset.name + ' in a new tab');
+        open.href = path(asset.id);
+        open.target = '_blank';
+        open.rel = 'noopener';
+        row.append(open, el('small', asset.width + ' × ' + asset.height));
+        const more = el('details');
+        more.append(el('summary', 'Upscale actions'));
+        const actions = assetActions(asset, null);
+        actions.prepend(button('Preview', () => preview(asset, null)));
+        more.append(el('small', asset.name), actions);
+        (index ? previous : card).append(row, more);
+    });
+    if (versions.length > 1) card.append(previous);
+}
+function result(a, r, upscale) {
+    const card = el('article');
     const open = button('Preview', () => preview(a, r), 'thumb');
     const video = a.kind === 'video' ? media(a) : null;
     if (video) card.append(video);
@@ -588,7 +623,23 @@ function result(a, r) {
         card.append(open);
     }
     card.append(el('strong', a.name), el('small', new Date(a.created_at).toLocaleString()));
+    if (upscale) appendUpscales(card, upscale);
     appendDetails(card, a, r, video);
+    const row = assetActions(a, r, upscale);
+    const secondary = el('details'),
+        actions = el('div', '', 'vrow');
+    secondary.append(el('summary', 'More actions'), actions);
+    for (const child of [...row.children]) {
+        if (!['Edit', 'Create video', 'Upscale', 'Download'].includes(child.textContent)) actions.append(child);
+    }
+    card.append(row);
+    if (actions.childElementCount) card.append(secondary);
+    return card;
+}
+function assetActions(a, r, upscale) {
+    const row = el('div', '', 'vrow');
+    const link = el('a', 'Download');
+    link.href = path(a.id) + '?download=1';
     if (a.kind !== 'video' && catalog) {
         const edit = () => {
             if (mode !== 'image' || !spec().edit) {
@@ -621,7 +672,7 @@ function result(a, r) {
             }),
         );
     }
-    if (a.kind === 'image')
+    if (a.kind === 'image' && (!upscale || finished(upscale.latest)))
         row.append(
             button(
                 'Upscale',
@@ -663,15 +714,7 @@ function result(a, r) {
             'danger',
         ),
     );
-    const secondary = el('details'),
-        actions = el('div', '', 'vrow');
-    secondary.append(el('summary', 'More actions'), actions);
-    for (const child of [...row.children]) {
-        if (!['Edit', 'Create video', 'Upscale', 'Download'].includes(child.textContent)) actions.append(child);
-    }
-    card.append(row);
-    if (actions.childElementCount) card.append(secondary);
-    return card;
+    return row;
 }
 function render() {
     const filter = $('filter').value,
@@ -682,10 +725,31 @@ function render() {
     );
     const outputs = new Map(assets.map((a) => [a.generation_id, a]));
     const byId = new Map(runs.map((r) => [r.id, r]));
-    for (const r of runs)
+    const covers = new Set(assets.filter((a) => a.kind === 'image').map((a) => a.id));
+    const upscales = new Map();
+    const linked = new Set();
+    // Runs arrive newest first. Keep older outputs accessible if a later attempt fails.
+    for (const r of runs) {
+        if (r.kind === 'upscaled' && filter !== 'history') {
+            const source = Number(r.inputs.source);
+            if (!covers.has(source)) continue;
+            if (!upscales.has(source)) upscales.set(source, { latest: r, versions: [] });
+            const output = outputs.get(r.id);
+            if (output) {
+                upscales.get(source).versions.push(output);
+                linked.add(output.id);
+            }
+            continue;
+        }
         if (filter === 'history' || (r.status !== 'completed' && (!filter || filter === r.kind)))
             grid.append(runCard(r, outputs.get(r.id)));
-    for (const a of assets) if (!filter || filter === a.kind) grid.append(result(a, byId.get(a.generation_id)));
+    }
+    for (const a of assets) {
+        if (linked.has(a.id)) continue;
+        const upscale = upscales.get(a.id);
+        if (!filter || filter === a.kind || (filter === 'upscaled' && upscale))
+            grid.append(result(a, byId.get(a.generation_id), upscale));
+    }
     if (!grid.childElementCount) {
         const intro = el('div', '', 'intro');
         intro.append(
