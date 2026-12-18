@@ -576,11 +576,13 @@ function runCard(r, output) {
     return card;
 }
 function appendUpscales(card, { latest, versions }) {
+    const hasLatest = versions[0]?.generation_id === latest.id;
     if (latest.status !== 'completed') {
         const state = el('div', '', 'vrow');
         state.setAttribute('role', 'status');
         const label = { running: 'Upscaling…', submitting: 'Submitting upscale…', paused: 'Upscale paused' };
-        state.append(el('strong', label[latest.status] || 'Upscale ' + latest.status));
+        const status = label[latest.status] || 'Upscale ' + latest.status;
+        state.append(el('strong', versions.length ? 'New version · ' + status : status));
         if (latest.status === 'paused') {
             state.append(button('Resume', () => task('/run/' + latest.id + '/resume')));
         } else if (!finished(latest)) {
@@ -598,12 +600,13 @@ function appendUpscales(card, { latest, versions }) {
     if (versions.length > 1) previous.append(el('summary', 'Previous upscales (' + (versions.length - 1) + ')'));
     versions.forEach((asset, index) => {
         const row = el('div', '', 'vrow');
-        const open = el('a', 'Open upscaled ↗', 'ai');
+        const open = el('a', index || !hasLatest ? 'Open previous upscale ↗' : 'Open upscaled ↗', 'ai');
         open.setAttribute('aria-label', 'Open ' + asset.name + ' in a new tab');
         open.href = path(asset.id);
         open.target = '_blank';
         open.rel = 'noopener';
         row.append(open, el('small', asset.width + ' × ' + asset.height));
+        if (index || !hasLatest) row.append(el('small', new Date(asset.created_at).toLocaleString()));
         const more = el('details');
         more.append(el('summary', 'Upscale actions'));
         const actions = assetActions(asset, null);
@@ -675,10 +678,12 @@ function assetActions(a, r, upscale) {
     if (a.kind === 'image' && (!upscale || finished(upscale.latest)))
         row.append(
             button(
-                'Upscale',
+                upscale?.versions.length ? 'Upscale again' : 'Upscale',
                 async () => {
-                    if (confirm('Upscale with your Gallery settings on Replicate? Provider charges may apply.'))
-                        await task('/asset/' + a.id + '/upscale');
+                    const prompt = upscale?.versions.length
+                        ? 'This cover already has an upscale. Start another paid upscale on Replicate?'
+                        : 'Upscale with your Gallery settings on Replicate? Provider charges may apply.';
+                    if (confirm(prompt)) await task('/asset/' + a.id + '/upscale');
                 },
                 'ai',
             ),
@@ -805,6 +810,13 @@ async function refresh() {
     try {
         const data = await api(url);
         if (ticket !== revision) return;
+        // A download can finish between the server's runs and assets queries.
+        const saved = new Set(data.assets.filter((a) => a.kind === 'upscaled').map((a) => a.generation_id));
+        for (const run of data.runs) {
+            if (run.kind === 'upscaled' && saved.has(run.id)) {
+                Object.assign(run, { status: 'completed', progress: 100, error: null });
+            }
+        }
         const same =
             JSON.stringify([runs, assets, videoBusy]) === JSON.stringify([data.runs, data.assets, data.videoBusy]);
         runs = data.runs;
