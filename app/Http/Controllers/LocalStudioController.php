@@ -115,7 +115,8 @@ class LocalStudioController extends Controller
 
     public function source(Generation $run)
     {
-        abort_unless($run->kind === 'upscaled' && in_array($run->status, ['submitting', 'running']), 404);
+        // The signed route controls expiry even after a prediction finishes or fails.
+        abort_unless($run->kind === 'upscaled', 404);
         $asset = $run->project->assets()->findOrFail($run->inputs['source']);
 
         return response()->file($asset->file(), ['Content-Type' => $asset->mime, 'Cache-Control' => 'private, no-store']);

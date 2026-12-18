@@ -254,12 +254,17 @@ class LocalStudioTest extends TestCase
         app()->call([new SyncLocalStudio(1), 'handle']);
         Http::assertSent(fn ($r) => isset($r['input']['img']) && $r['input']['scale'] === 3 && str_contains($r['input']['img'], 'signature='));
         $source = Http::recorded(fn ($r) => isset($r['input']['img']))->first()[0]['input']['img'];
+        app()->call([new SyncLocalStudio(1), 'handle']);
+        auth()->logout();
         $this->travel(86399)->seconds();
-        $this->get($source)->assertOk();
+        foreach (['completed', 'failed', 'cancelled', 'paused', 'running', 'submitting', 'queued'] as $status) {
+            Run::whereKey(1)->update(['status' => $status]);
+            $this->get($source)->assertOk();
+        }
+        $this->get($source.'x')->assertForbidden();
         $this->travel(2)->seconds();
         $this->get($source)->assertForbidden();
         $this->travelBack();
-        app()->call([new SyncLocalStudio(1), 'handle']);
         $this->assertDatabaseHas('local_studio_assets', ['kind' => 'upscaled']);
         $this->assertDatabaseCount('local_studio_assets', 2);
     }
